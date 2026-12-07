@@ -15,7 +15,7 @@ describe('냉장고 구조대 도메인 패턴',()=>{
  it('State는 종료한 품목 편집을 금지한다',()=>{expect(new ItemState('폐기').canEdit()).toBe(false);expect(()=>new ItemState('폐기').transition('소비')).toThrow()})
  it('Strategy는 임박순·소유자순 등 정렬을 교체한다',()=>{expect([{...good,ownerName:'준호'},{...good,ownerName:'가람'}].sort(SortStrategy.owner)[0].ownerName).toBe('가람')})
  it('Observer는 구독 통지와 해제를 지원한다',()=>{const bus=new FridgeEventBus(), fn=vi.fn(), off=bus.subscribe(fn);bus.publish({type:'save'});off();bus.publish({type:'save'});expect(fn).toHaveBeenCalledTimes(1)})
- it('Command는 상태 처리 후 Undo로 복원한다',async()=>{const item={status:'보관'}, save=vi.fn(), invoker=new CommandInvoker();await invoker.execute(new ItemStatusCommand(item,'소비',save));expect(item.status).toBe('소비');await invoker.undo();expect(item.status).toBe('보관')})
+ it('Command는 종료 시각을 기록하고 Undo에서 함께 원복한다',async()=>{const item={status:'보관'}, save=vi.fn(), invoker=new CommandInvoker();await invoker.execute(new ItemStatusCommand(item,'소비',save));expect(item.status).toBe('소비');expect(item.closedAt).toEqual(expect.any(Number));await invoker.undo();expect(item.status).toBe('보관');expect(item.closedAt).toBeUndefined()})
  it('Chain은 첫 입력 오류에서 중단한다',()=>{expect(new ValidationChain().validate({...good,name:'',qty:0})).toEqual(['품목 이름을 입력해 주세요.'])})
  it('Facade는 품목 생성을 저장소에 연결한다',async()=>{const repo={save:vi.fn(async x=>x)};const svc=new FridgeService(repo);const result=await svc.add(good,{uid:'u1',displayName:'민지'},'f');expect(result.ownerId).toBe('u1');expect(repo.save).toHaveBeenCalled()})
  it('구조 점수와 낭비율 계산을 처리한다',()=>{expect(rescuedScore(2)).toBe(20);expect(wasteRate({discarded:1,consumed:2,rescued:1})).toBe(25);expect(wasteRate()).toBe(0)})

@@ -20,9 +20,10 @@ const urgent=computed(()=>sortedItems.value.filter(i=>i.status==='임박'||i.sta
 const rescuable=computed(()=>urgent.value.filter(i=>i.ownerId!==store.user?.uid))
 const visibleItems=computed(()=>sortedItems.value.filter(i=>(filter.value==='all'||(filter.value==='soon'&&i.status==='임박')||(filter.value==='shared'&&i.zone==='shared')||(filter.value==='personal'&&i.zone==='personal'))&&i.name.toLowerCase().includes(search.value.toLowerCase())))
 const closed=computed(()=>store.items.filter(i=>['소비','폐기','나눔','구조'].includes(i.status)))
-const closedThisMonth=computed(()=>closed.value.filter(item=>{const date=new Date(item.closedAt?.toDate?.()||item.closedAt||0);const now=new Date();return date.getFullYear()===now.getFullYear()&&date.getMonth()===now.getMonth()}))
+const isThisMonth=value=>{const date=new Date(value?.toDate?.()||value||0);const now=new Date();return date.getFullYear()===now.getFullYear()&&date.getMonth()===now.getMonth()}
+const closedThisMonth=computed(()=>closed.value.filter(item=>isThisMonth(item.closedAt)))
 const waste=computed(()=>wasteRate({discarded:closedThisMonth.value.filter(i=>i.status==='폐기').length,consumed:closedThisMonth.value.filter(i=>i.status==='소비').length,rescued:closedThisMonth.value.filter(i=>i.status==='구조').length,shared:closedThisMonth.value.filter(i=>i.status==='나눔').length}))
-const leaderboard=computed(()=>store.members.map(member=>{const rescues=store.requests.filter(request=>request.requesterId===member.uid&&['approved','done'].includes(request.status)).length;return{...member,score:rescues*10}}).sort((a,b)=>b.score-a.score))
+const leaderboard=computed(()=>store.members.map(member=>{const rescues=store.requests.filter(request=>request.requesterId===member.uid&&['approved','done'].includes(request.status)&&isThisMonth(request.createdAt)).length;return{...member,score:rescues*10}}).sort((a,b)=>b.score-a.score))
 const title=computed(()=>({overview:'좋은 하루예요!',inventory:'우리 집 냉장고',rescue:'음식 구조 센터',shopping:'장보기 목록',stats:'우리의 작은 기록',recipes:'오늘 뭐 먹지?',settings:'냉장고 설정'})[store.activeNav]||'냉장고 구조대')
 const recipes=recipeData
 const suggestedRecipes=computed(()=>[...recipes].map(recipe=>({...recipe,matches:recipe.match.filter(name=>active.value.some(item=>item.name.includes(name))).length})).sort((a,b)=>b.matches-a.matches))
