@@ -102,6 +102,8 @@ export JCLOUD_KNOWN_HOSTS=/path/to/known_hosts
 
 Hash 라우팅이라 새로고침 fallback은 필요하지 않습니다. 이 인스턴스의 HTTP 접속 주소는 `http://s.jedutools.io:21135/`입니다. Firebase Authentication 승인된 도메인에 `s.jedutools.io`를 추가하고, 배포 주소에서 가입·로그인·새로고침·저장을 확인합니다.
 
-## 현재 확인이 필요한 외부 작업
+## 배포 상태와 남은 Firebase 연결 작업
 
-Firebase 프로젝트와 JCloud 계정 정보가 아직 제공되지 않아 실제 서비스 Rules 적용, 외부 사용자 간 권한 시연, JCloud 배포 주소 확인은 남아 있습니다. 테스트용 로그인 계정은 저장소에 기록하지 말고 LMS 제출란에만 전달합니다. AI·외부 자료를 활용한 부분과 직접 수정·검증한 부분은 최종 보고서에 구분해 적습니다.
+JCloud `http://s.jedutools.io:21135/`에 현재 데모 모드를 배포했습니다. 이메일/비밀번호 입력은 이 브라우저의 로컬 데모 계정을 만들며, 데이터도 이 브라우저에만 저장됩니다. Firebase 프로젝트 설정을 `.env.local`에 추가하면 Firebase Authentication과 Firestore를 쓰는 빌드로 같은 주소에 재배포할 수 있습니다.
+
+Firebase 프로젝트 생성 후 Firestore Rules를 적용하고, 두 계정으로 가입 승인·개인칸 구조 요청·권한 거절 동작을 실제 환경에서 확인해야 합니다. 테스트용 계정은 저장소에 기록하지 말고 LMS 제출란에만 전달합니다. AI·외부 자료를 활용한 부분과 직접 수정·검증한 부분은 최종 보고서에 구분해 적습니다.
