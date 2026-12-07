@@ -8,6 +8,7 @@ import { CachedPostRepository } from '../../src/repositories/PostRepository'
 import { normalizeInviteCode, validateFridgeName } from '../../src/domain/fridge'
 import { chooseJoinRequest, chooseMembership } from '../../src/domain/membership'
 import recipes from '../../src/data/recipes.json'
+import { authErrorMessage } from '../../src/domain/authErrors'
 const good={name:'대파',category:'채소',qty:2,expiryDate:'2026-12-20',storage:'냉장',zone:'shared',status:'보관',ownerId:'u1',ownerName:'민지'}
 describe('냉장고 구조대 도메인 패턴',()=>{
  it('Singleton Firebase 구성 모듈은 단일 앱 인스턴스를 제공한다',async()=>{const m=await import('../../src/firebase');expect(m.app===null||typeof m.app==='object').toBe(true);expect((await import('../../src/firebase')).auth).toBe(m.auth)})
@@ -30,4 +31,5 @@ describe('냉장고 구조대 도메인 패턴',()=>{
  it('여러 소속 문서가 조회되면 최근 소속과 대기 중 신청을 우선한다',()=>{expect(chooseMembership([{fid:'old',joinedAt:1},{fid:'new',joinedAt:2}]).fid).toBe('new');expect(chooseJoinRequest([{fid:'rejected',status:'rejected',requestedAt:9},{fid:'pending',status:'pending',requestedAt:1}]).fid).toBe('pending')})
  it('정적 요리 추천은 10개 이상이며 재료 목록을 갖는다',()=>{expect(recipes.length).toBeGreaterThanOrEqual(10);expect(recipes.every(recipe=>recipe.match.length>0)).toBe(true)})
  it('냉장·냉동·실온의 임박 판정 경계일을 지킨다',()=>{const today=new Date(2026,11,8);expect(expiryLabel({storage:'냉장',expiryDate:'2026-12-11'},today).status).toBe('임박');expect(expiryLabel({storage:'냉장',expiryDate:'2026-12-12'},today).status).toBe('보관');expect(expiryLabel({storage:'냉동',expiryDate:'2026-12-22'},today).status).toBe('임박');expect(expiryLabel({storage:'냉동',expiryDate:'2026-12-23'},today).status).toBe('보관');expect(expiryLabel({storage:'실온',expiryDate:'2026-12-15'},today).status).toBe('임박');expect(expiryLabel({storage:'실온',expiryDate:'2026-12-16'},today).status).toBe('보관')})
+ it('Firebase 로그인 오류를 사용자용 한국어 안내로 바꾼다',()=>{expect(authErrorMessage({code:'auth/invalid-credential'})).toContain('이메일 또는 비밀번호');expect(authErrorMessage({code:'auth/network-request-failed'})).toContain('네트워크');expect(authErrorMessage({code:'auth/unexpected',message:'기타 오류'})).toBe('기타 오류')})
 })
