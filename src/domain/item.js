@@ -1,0 +1,69 @@
+export const ITEM_STATUS = Object.freeze({ STORED: '보관', SOON: '임박', EXPIRED: '만료', CONSUMED: '소비', DISCARDED: '폐기', SHARED: '나눔', RESCUED: '구조' })
+const terminal = new Set(['소비','폐기','나눔','구조'])
+export class ItemState {
+  constructor(value) { this.value = value }
+  canEdit() { return !terminal.has(this.value) }
+  transition(next) {
+    if (!this.canEdit()) throw new Error('종료된 품목은 변경할 수 없어요.')
+    if (!['소비','폐기','나눔','구조'].includes(next)) throw new Error('올바르지 않은 상태 변경이에요.')
+    return new ItemState(next)
+  }
+}
+export class ExpiryPolicy {
+  constructor(days) { this.days = days }
+  isSoon(expiryDate, today = new Date()) {
+    const end = new Date(`${expiryDate}T00:00:00`); const now = new Date(today); now.setHours(0,0,0,0)
+    return Math.ceil((end - now) / 86400000) <= this.days
+  }
+}
+export class ExpiryPolicyFactory {
+  static forStorage(storage) { return new ExpiryPolicy(({냉장:3, 냉동:14, 실온:7})[storage] ?? 3) }
+}
+export const SortStrategy = {
+  expiry: (a,b) => a.expiryDate.localeCompare(b.expiryDate),
+  owner: (a,b) => a.ownerName.localeCompare(b.ownerName),
+  category: (a,b) => a.category.localeCompare(b.category),
+}
+export class ItemFactory {
+  static create(category, overrides = {}) {
+    const days = ({채소:5, 유제품:7, 육류:3, 냉동식품:30, 과일:7})[category] || 7
+    const date = new Date(); date.setDate(date.getDate()+days)
+    return new ItemBuilder().set('category', category).set('storage', category==='냉동식품'?'냉동':'냉장').set('expiryDate', date.toISOString().slice(0,10)).set('qty',1).set('zone','shared').set('status','보관').set('memo','').set('ownerId','').set('ownerName','나').set('createdAt',Date.now()).assign(overrides).build()
+  }
+}
+export class ItemBuilder {
+  constructor() { this.data = {} }
+  set(key,value) { this.data[key]=value; return this }
+  assign(values={}) { Object.assign(this.data, values); return this }
+  build() {
+    const errors = new ValidationChain().validate(this.data)
+    if (errors.length) throw new Error(errors[0])
+    return { id: this.data.id || crypto.randomUUID(), ...this.data }
+  }
+}
+export class ValidationChain {
+  validate(item) {
+    if (!String(item.name||'').trim()) return ['품목 이름을 입력해 주세요.']
+    if (!Number.isInteger(Number(item.qty)) || Number(item.qty)<1) return ['수량은 1개 이상 입력해 주세요.']
+    if (!item.expiryDate) return ['유통기한을 선택해 주세요.']
+    if (!['냉장','냉동','실온'].includes(item.storage)) return ['보관 방식을 선택해 주세요.']
+    return []
+  }
+}
+export class FridgeEventBus {
+  listeners = new Set()
+  subscribe(listener) { this.listeners.add(listener); return () => this.listeners.delete(listener) }
+  publish(event) { this.listeners.forEach(listener => listener(event)) }
+}
+export function rescuedScore(count) { return count * 10 }
+export function wasteRate({ discarded=0, consumed=0, rescued=0, shared=0 }={}) {
+  const total=discarded+consumed+rescued+shared
+  return total ? Math.round(discarded/total*100) : 0
+}
+export function expiryLabel(item, today=new Date()) {
+  const end=new Date(`${item.expiryDate}T00:00:00`); const now=new Date(today); now.setHours(0,0,0,0)
+  const days=Math.ceil((end-now)/86400000)
+  if (days<0) return {status:'만료', label:`${Math.abs(days)}일 지남`, days}
+  if (ExpiryPolicyFactory.forStorage(item.storage).isSoon(item.expiryDate,today)) return {status:'임박',label:days===0?'오늘까지':`D-${days}`,days}
+  return {status:'보관',label:`D-${days}`,days}
+}

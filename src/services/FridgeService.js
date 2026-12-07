@@ -1,0 +1,20 @@
+import { ItemRepository } from '../repositories/ItemRepository'
+import { ItemFactory, SortStrategy, expiryLabel, ItemState } from '../domain/item'
+import { fridgeEvents } from '../domain/events'
+export class FridgeService {
+  constructor(repository=new ItemRepository()) { this.repository=repository }
+  async list(fridgeId) { return this.repository.list(fridgeId) }
+  async add(input,user,fridgeId) {
+    const item=ItemFactory.create(input.category,{...input,ownerId:user.uid,ownerName:user.displayName||user.email?.split('@')[0]||'나'})
+    await this.repository.save(item,fridgeId); fridgeEvents.publish({type:'item-added',item}); return item
+  }
+  async update(item,fridgeId) {
+    if(!new ItemState(item.status).canEdit()) throw new Error('종료된 품목은 수정할 수 없어요.')
+    await this.repository.save(item,fridgeId); fridgeEvents.publish({type:'item-updated',item}); return item
+  }
+  async close(item,status,fridgeId) {
+    const next={...item,status,closedAt:Date.now()}; await this.repository.save(next,fridgeId); fridgeEvents.publish({type:'item-closed',item:next}); return next
+  }
+  async sorted(items,by='expiry') { return [...items].sort(SortStrategy[by]||SortStrategy.expiry).map(item=>({...item,...expiryLabel(item)})) }
+}
+export const fridgeService = new FridgeService()
