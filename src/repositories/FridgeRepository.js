@@ -3,6 +3,7 @@ import {
   setDoc, updateDoc, deleteDoc, writeBatch, where, serverTimestamp,
 } from 'firebase/firestore'
 import { db, firebaseEnabled } from '../firebase'
+import { normalizeInviteCode, validateFridgeName } from '../domain/fridge'
 
 const localRead = (key, fallback=[]) => JSON.parse(localStorage.getItem(key)||JSON.stringify(fallback))
 
@@ -42,6 +43,7 @@ export class FridgeRepository {
     },onError)
   }
   async createFridge(user,name) {
+    name=validateFridgeName(name)
     const id=crypto.randomUUID()
     if (!firebaseEnabled) {
       const fridge={id,name}
@@ -65,7 +67,7 @@ export class FridgeRepository {
     return code
   }
   async submitJoinRequest(user,code) {
-    const normalized=code.trim().toUpperCase()
+    const normalized=normalizeInviteCode(code)
     if(!firebaseEnabled){
       const invite=localRead(`fridge-rescue-invite-${normalized}`,null)
       if(!invite) throw new Error('초대 코드를 확인해 주세요.')
