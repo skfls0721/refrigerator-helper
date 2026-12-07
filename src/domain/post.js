@@ -1,3 +1,10 @@
+const postTime = value => value?.toMillis?.() ?? (value instanceof Date ? value.getTime() : Number(value) || 0)
+
+export const PostSortStrategy = {
+  latest: (a, b) => postTime(b.createdAt) - postTime(a.createdAt),
+  popular: (a, b) => (Number(b.likesCount) || 0) - (Number(a.likesCount) || 0) || postTime(b.createdAt) - postTime(a.createdAt),
+}
+
 export class PostBuilder {
   constructor(){this.data={}}
   set(key,value){this.data[key]=value;return this}

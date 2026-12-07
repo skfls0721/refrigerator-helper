@@ -3,7 +3,7 @@ import { ItemBuilder, ItemFactory, ItemState, ExpiryPolicyFactory, SortStrategy,
 import { CommandInvoker, ItemStatusCommand } from '../../src/domain/commands'
 import { FridgeService } from '../../src/services/FridgeService'
 import { decorateItemCard } from '../../src/domain/itemDecorators'
-import { PostBuilder } from '../../src/domain/post'
+import { PostBuilder, PostSortStrategy } from '../../src/domain/post'
 import { CachedPostRepository } from '../../src/repositories/PostRepository'
 import { normalizeInviteCode, validateFridgeName } from '../../src/domain/fridge'
 import { chooseJoinRequest, chooseMembership } from '../../src/domain/membership'
@@ -26,6 +26,7 @@ describe('냉장고 구조대 도메인 패턴',()=>{
  it('보관방식별 임박 기준을 적용한다',()=>{expect(ExpiryPolicyFactory.forStorage('냉동').days).toBe(14);expect(ExpiryPolicyFactory.forStorage('실온').days).toBe(7)})
  it('Decorator는 임박·내 음식·진행 중 구조 요청 배지를 조합한다',()=>{expect(decorateItemCard({...good,status:'임박'},{isOwn:true,rescuePending:true}).badges).toEqual(['임박','내 음식','구조 요청 중'])})
  it('광장 Builder는 태그를 정리하고 제목 길이를 검증한다',()=>{expect(new PostBuilder().set('title','대파 요리').set('body','간단한 한 끼').set('ingredients',[' 대파 ','대파']).build().ingredients).toEqual(['대파']);expect(()=>new PostBuilder().set('title','x'.repeat(51)).build()).toThrow('50자 이하')})
+ it('광장 Strategy는 인기순을 좋아요 수로 정렬하고 동률이면 최신 글을 먼저 둔다',()=>{const posts=[{likesCount:3,createdAt:10},{likesCount:5,createdAt:5},{likesCount:5,createdAt:20}];expect(posts.sort(PostSortStrategy.popular).map(p=>p.createdAt)).toEqual([20,5,10])})
  it('Proxy는 글 목록 결과를 캐시하고 생성 후 비운다',async()=>{const repository={list:vi.fn().mockResolvedValue({posts:[]}),create:vi.fn().mockResolvedValue({id:'p1'})},proxy=new CachedPostRepository(repository);await proxy.list({sort:'latest'});await proxy.list({sort:'latest'});expect(repository.list).toHaveBeenCalledTimes(1);await proxy.create({});await proxy.list({sort:'latest'});expect(repository.list).toHaveBeenCalledTimes(2)})
  it('냉장고 이름과 초대 코드를 저장 전에 검증한다',()=>{expect(validateFridgeName(' 우리집 ')).toBe('우리집');expect(()=>validateFridgeName('   ')).toThrow('이름을 입력');expect(normalizeInviteCode('ab23cd')).toBe('AB23CD');expect(()=>normalizeInviteCode('ABC')).toThrow('6자리')})
  it('여러 소속 문서가 조회되면 최근 소속과 대기 중 신청을 우선한다',()=>{expect(chooseMembership([{fid:'old',joinedAt:1},{fid:'new',joinedAt:2}]).fid).toBe('new');expect(chooseJoinRequest([{fid:'rejected',status:'rejected',requestedAt:9},{fid:'pending',status:'pending',requestedAt:1}]).fid).toBe('pending')})
