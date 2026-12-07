@@ -30,7 +30,7 @@ service cloud.firestore {
       match /members/{uid} {
         allow read: if member(fid);
         allow create: if signedIn() && request.resource.data.uid == uid && (
-          (uid == request.auth.uid && request.resource.data.role == 'owner' && get(/databases/$(database)/documents/fridges/$(fid)).data.ownerId == request.auth.uid) || owner(fid)
+          (uid == request.auth.uid && request.resource.data.role == 'owner' && getAfter(/databases/$(database)/documents/fridges/$(fid)).data.ownerId == request.auth.uid) || owner(fid)
         );
         allow update: if owner(fid) && request.resource.data.uid == uid && request.resource.data.role == resource.data.role;
         allow delete: if owner(fid) && uid != request.auth.uid || (signedIn() && uid == request.auth.uid && resource.data.role == 'member');

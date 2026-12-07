@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore'
 import { db, firebaseEnabled } from '../firebase'
 import { normalizeInviteCode, validateFridgeName } from '../domain/fridge'
+import { chooseJoinRequest, chooseMembership } from '../domain/membership'
 
 const localRead = (key, fallback=[]) => JSON.parse(localStorage.getItem(key)||JSON.stringify(fallback))
 
@@ -16,30 +17,26 @@ export class FridgeRepository {
       ? null : {fid:'demo',uid,displayName:localStorage.getItem('fridge-rescue-user-name')||'나',role:'owner'}
     const snap=await getDocs(query(collectionGroup(db,'members'),where('uid','==',uid)))
     if (snap.empty) return null
-    const member=snap.docs[0]
-    return {fid:member.ref.parent.parent.id,...member.data()}
+    return chooseMembership(snap.docs.map(member=>({fid:member.ref.parent.parent.id,...member.data()})))
   }
   async findJoinRequest(uid) {
     if (!firebaseEnabled) return localRead('fridge-rescue-demo-request',null)
     const snap=await getDocs(query(collectionGroup(db,'joinRequests'),where('uid','==',uid)))
     if (snap.empty) return null
-    const request=snap.docs[0]
-    return {fid:request.ref.parent.parent.id,...request.data()}
+    return chooseJoinRequest(snap.docs.map(request=>({fid:request.ref.parent.parent.id,...request.data()})))
   }
   watchMembership(uid,onMembership,onError) {
     if (!firebaseEnabled) return () => {}
     const q=query(collectionGroup(db,'members'),where('uid','==',uid))
     return onSnapshot(q,snap=>{
-      const row=snap.docs[0]
-      onMembership(row?{fid:row.ref.parent.parent.id,...row.data()}:null)
+      onMembership(chooseMembership(snap.docs.map(row=>({fid:row.ref.parent.parent.id,...row.data()}))))
     },onError)
   }
   watchJoinRequest(uid,onRequest,onError) {
     if (!firebaseEnabled) return () => {}
     const q=query(collectionGroup(db,'joinRequests'),where('uid','==',uid))
     return onSnapshot(q,snap=>{
-      const row=snap.docs[0]
-      onRequest(row?{fid:row.ref.parent.parent.id,...row.data()}:null)
+      onRequest(chooseJoinRequest(snap.docs.map(row=>({fid:row.ref.parent.parent.id,...row.data()}))))
     },onError)
   }
   async createFridge(user,name) {

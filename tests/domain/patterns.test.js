@@ -6,6 +6,7 @@ import { decorateItemCard } from '../../src/domain/itemDecorators'
 import { PostBuilder } from '../../src/domain/post'
 import { CachedPostRepository } from '../../src/repositories/PostRepository'
 import { normalizeInviteCode, validateFridgeName } from '../../src/domain/fridge'
+import { chooseJoinRequest, chooseMembership } from '../../src/domain/membership'
 const good={name:'대파',category:'채소',qty:2,expiryDate:'2026-12-20',storage:'냉장',zone:'shared',status:'보관',ownerId:'u1',ownerName:'민지'}
 describe('냉장고 구조대 도메인 패턴',()=>{
  it('Singleton Firebase 구성 모듈은 단일 앱 인스턴스를 제공한다',async()=>{const m=await import('../../src/firebase');expect(m.app===null||typeof m.app==='object').toBe(true);expect((await import('../../src/firebase')).auth).toBe(m.auth)})
@@ -25,4 +26,5 @@ describe('냉장고 구조대 도메인 패턴',()=>{
  it('광장 Builder는 태그를 정리하고 제목 길이를 검증한다',()=>{expect(new PostBuilder().set('title','대파 요리').set('body','간단한 한 끼').set('ingredients',[' 대파 ','대파']).build().ingredients).toEqual(['대파']);expect(()=>new PostBuilder().set('title','x'.repeat(51)).build()).toThrow('50자 이하')})
  it('Proxy는 글 목록 결과를 캐시하고 생성 후 비운다',async()=>{const repository={list:vi.fn().mockResolvedValue({posts:[]}),create:vi.fn().mockResolvedValue({id:'p1'})},proxy=new CachedPostRepository(repository);await proxy.list({sort:'latest'});await proxy.list({sort:'latest'});expect(repository.list).toHaveBeenCalledTimes(1);await proxy.create({});await proxy.list({sort:'latest'});expect(repository.list).toHaveBeenCalledTimes(2)})
  it('냉장고 이름과 초대 코드를 저장 전에 검증한다',()=>{expect(validateFridgeName(' 우리집 ')).toBe('우리집');expect(()=>validateFridgeName('   ')).toThrow('이름을 입력');expect(normalizeInviteCode('ab23cd')).toBe('AB23CD');expect(()=>normalizeInviteCode('ABC')).toThrow('6자리')})
+ it('여러 소속 문서가 조회되면 최근 소속과 대기 중 신청을 우선한다',()=>{expect(chooseMembership([{fid:'old',joinedAt:1},{fid:'new',joinedAt:2}]).fid).toBe('new');expect(chooseJoinRequest([{fid:'rejected',status:'rejected',requestedAt:9},{fid:'pending',status:'pending',requestedAt:1}]).fid).toBe('pending')})
 })
