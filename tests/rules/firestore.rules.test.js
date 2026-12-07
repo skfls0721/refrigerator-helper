@@ -11,6 +11,7 @@ beforeEach(async()=>{await env.clearFirestore();await env.withSecurityRulesDisab
 describe('Firestore Security Rules',()=>{
  it('비로그인 사용자의 냉장고 접근을 거절한다',async()=>{await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(),'fridges/f1')))});
  it('비구성원의 냉장고 조회를 거절한다',async()=>{await assertFails(getDoc(doc(env.authenticatedContext('outsider').firestore(),'fridges/f1')))});
+ it('프로필에는 소유자의 표시 이름만 저장할 수 있다',async()=>{const db=env.authenticatedContext('member').firestore();await assertSucceeds(setDoc(doc(db,'users/member'),{displayName:'준호'}));await assertFails(setDoc(doc(db,'users/member'),{displayName:'준호',email:'j@example.com'}));await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(),'users/guest'),{displayName:'손님'}))});
  it('구성원은 공용 품목을 수정할 수 있다',async()=>{await assertSucceeds(updateDoc(doc(env.authenticatedContext('member').firestore(),'fridges/f1/items/shared'),{qty:3}))});
  it('다른 구성원은 개인칸 품목을 수정할 수 없다',async()=>{await assertFails(updateDoc(doc(env.authenticatedContext('member').firestore(),'fridges/f1/items/private'),{qty:3}))});
  it('소유자는 개인칸 품목을 수정할 수 있다',async()=>{await assertSucceeds(updateDoc(doc(env.authenticatedContext('owner').firestore(),'fridges/f1/items/private'),{qty:3}))});
