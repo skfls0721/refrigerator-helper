@@ -82,9 +82,19 @@ service cloud.firestore {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
     }
     match /posts/{pid} {
+      function validLikeCountChange() {
+        let likePath = /databases/$(database)/documents/posts/$(pid)/likes/$(request.auth.uid);
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likesCount']) &&
+          resource.data.likesCount is int && request.resource.data.likesCount is int &&
+          ((request.resource.data.likesCount == resource.data.likesCount + 1 && !exists(likePath) && existsAfter(likePath)) ||
+           (request.resource.data.likesCount == resource.data.likesCount - 1 && resource.data.likesCount > 0 && exists(likePath) && !existsAfter(likePath)));
+      }
       allow read: if true;
-      allow create: if signedIn() && request.resource.data.keys().hasOnly(['authorId','authorName','title','body','ingredients','createdAt','updatedAt']) && request.resource.data.authorId == request.auth.uid && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 50 && request.resource.data.body is string && request.resource.data.body.size() <= 2000 && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 40 && request.resource.data.ingredients is list && request.resource.data.ingredients.size() <= 30;
-      allow update: if signedIn() && request.resource.data.keys().hasOnly(['authorId','authorName','title','body','ingredients','createdAt','updatedAt']) && resource.data.authorId == request.auth.uid && request.resource.data.authorId == resource.data.authorId && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 50 && request.resource.data.body is string && request.resource.data.body.size() <= 2000 && request.resource.data.authorName == resource.data.authorName && request.resource.data.ingredients is list && request.resource.data.ingredients.size() <= 30;
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['authorId','authorName','title','body','ingredients','likesCount','createdAt','updatedAt']) && request.resource.data.authorId == request.auth.uid && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 50 && request.resource.data.body is string && request.resource.data.body.size() <= 2000 && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 40 && request.resource.data.ingredients is list && request.resource.data.ingredients.size() <= 30 && request.resource.data.likesCount == 0;
+      allow update: if signedIn() && (
+        (request.resource.data.keys().hasOnly(['authorId','authorName','title','body','ingredients','likesCount','createdAt','updatedAt']) && resource.data.authorId == request.auth.uid && request.resource.data.authorId == resource.data.authorId && request.resource.data.title is string && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 50 && request.resource.data.body is string && request.resource.data.body.size() <= 2000 && request.resource.data.authorName == resource.data.authorName && request.resource.data.ingredients is list && request.resource.data.ingredients.size() <= 30 && request.resource.data.likesCount == resource.data.likesCount) ||
+        validLikeCountChange()
+      );
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
       match /comments/{cid} {
         allow read: if true;
