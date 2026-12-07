@@ -3,6 +3,7 @@ import {
   query, runTransaction, serverTimestamp, setDoc, startAfter, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { db, firebaseEnabled } from '../firebase'
+import { PostSortStrategy } from '../domain/post'
 
 const localPosts=()=>JSON.parse(localStorage.getItem('community-posts')||'null')||[
  {id:'demo-post-1',title:'냉장고 속 대파로 10분 볶음밥',body:'유통기한이 가까운 대파와 계란으로 간단하게 한 끼 해결했어요. 대파를 먼저 볶아 향을 내면 더 맛있어요!',ingredients:['대파','계란','밥'],authorId:'demo-member',authorName:'민지',createdAt:Date.now()-3600000,updatedAt:Date.now()-3600000,likesCount:4},
@@ -19,12 +20,11 @@ export const PostAdapter={
 }
 export class PostRepository {
  async list({sort='latest',ingredient=null,cursor=null,pageSize=12}={}){
-  if(!firebaseEnabled){let posts=localPosts();if(ingredient)posts=posts.filter(p=>p.ingredients.includes(ingredient));posts.sort(sort==='popular'?(a,b)=>b.likesCount-a.likesCount:(a,b)=>b.createdAt-a.createdAt);const start=cursor?posts.findIndex(p=>p.id===cursor)+1:0;return{posts:posts.slice(start,start+pageSize),nextCursor:posts[start+pageSize-1]?.id||null}}
+  if(!firebaseEnabled){let posts=localPosts();if(ingredient)posts=posts.filter(p=>p.ingredients.includes(ingredient));posts.sort(PostSortStrategy[sort]||PostSortStrategy.latest);const start=cursor?posts.findIndex(p=>p.id===cursor)+1:0;return{posts:posts.slice(start,start+pageSize),nextCursor:posts[start+pageSize-1]?.id||null}}
   const base=collection(db,'posts'),constraints=[]
   if(ingredient)constraints.push(where('ingredients','array-contains',ingredient))
-  constraints.push(orderBy('createdAt','desc'));if(cursor)constraints.push(startAfter(cursor));constraints.push(limit(pageSize))
+  constraints.push(orderBy(sort==='popular'?'likesCount':'createdAt','desc'));if(sort==='popular')constraints.push(orderBy('createdAt','desc'));if(cursor)constraints.push(startAfter(cursor));constraints.push(limit(pageSize))
   const snap=await getDocs(query(base,...constraints)),posts=snap.docs.map(d=>PostAdapter.fromDocument(d))
-  if(sort==='popular')posts.sort((a,b)=>b.likesCount-a.likesCount)
   return{posts,nextCursor:snap.docs.length===pageSize?snap.docs.at(-1):null}
  }
  async get(id){if(!firebaseEnabled)return localPosts().find(p=>p.id===id)||null;const snap=await getDoc(doc(db,'posts',id));return snap.exists()?PostAdapter.fromDocument(snap):null}
