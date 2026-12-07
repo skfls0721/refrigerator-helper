@@ -79,11 +79,13 @@ npm run build
 npm run preview
 ```
 
-Rules 테스트는 Firestore Emulator가 필요합니다. `firebase.json`의 설정으로 Emulator를 시작할 수 있습니다.
+Rules 테스트는 Firestore Emulator가 필요합니다. Emulator를 시작합니다.
 
 ```bash
-npx firebase-tools emulators:start --only auth,firestore
+npm run emulators
 ```
+
+다른 터미널에서 `npm run seed:emulator`를 실행하면 주인·구성원·가입 대기 사용자, 냉장고 품목, 구조 요청, 장보기 항목, 댓글이 달린 광장 글 5개를 넣습니다. 이 스크립트는 `demo-fridge-rescue` Emulator 데이터만 초기화합니다.
 
 ## JCloud 배포
 
