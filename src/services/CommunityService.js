@@ -1,0 +1,17 @@
+import { PostBuilder } from '../domain/post'
+import { CachedPostRepository } from '../repositories/PostRepository'
+export class CommunityService {
+ constructor(repository=new CachedPostRepository()){this.repository=repository}
+ list(options){return this.repository.list(options)}
+ get(id){return this.repository.get(id)}
+ async create(input,user){const post=new PostBuilder().set('title',input.title).set('body',input.body).set('ingredients',input.ingredients).set('authorId',user.uid).set('authorName',user.displayName||'사용자').build();return this.repository.create(post)}
+ async update(id,input,user){const current=await this.repository.get(id);if(!current||current.authorId!==user.uid)throw new Error('작성자만 수정할 수 있어요.');const post=new PostBuilder().set('id',id).set('title',input.title).set('body',input.body).set('ingredients',input.ingredients).set('authorId',current.authorId).set('authorName',current.authorName).build();return this.repository.update(id,post)}
+ remove(id){return this.repository.remove(id)}
+ comments(id){return this.repository.comments(id)}
+ addComment(id,body,user){const text=String(body||'').trim();if(!text||text.length>300)throw new Error('댓글은 1자 이상 300자 이하로 입력해 주세요.');return this.repository.addComment(id,{body:text,authorId:user.uid,authorName:user.displayName||'사용자'})}
+ removeComment(postId,commentId){return this.repository.removeComment(postId,commentId)}
+ toggleLike(id,uid){return this.repository.toggleLike(id,uid)}
+ hasLiked(id,uid){return this.repository.hasLiked(id,uid)}
+ report(id,uid,reason){return this.repository.report(id,uid,reason)}
+}
+export const communityService=new CommunityService()
