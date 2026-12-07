@@ -89,12 +89,18 @@ npm run emulators
 
 ## JCloud 배포
 
+`deploy/jcloud-deploy.sh`는 로컬에서 빌드한 뒤 SSH로 새 정적 릴리스를 올리고 Nginx 심볼릭 링크를 교체합니다. 환경 변수를 설정하고 실행합니다. PEM 키는 저장소에 두지 않습니다.
+
 ```bash
-npm ci
-npm run build
+export JCLOUD_HOST=s.jedutools.io
+export JCLOUD_PORT=11135
+export JCLOUD_USER=ubuntu
+export JCLOUD_KEY=/path/to/refrigerator-helper.pem
+export JCLOUD_KNOWN_HOSTS=/path/to/known_hosts
+./deploy/jcloud-deploy.sh
 ```
 
-빌드 결과 `dist/`를 수업에서 안내한 JCloud 정적 웹 경로에 올립니다. Hash 라우팅이라 새로고침 fallback은 필요하지 않습니다. Firebase Authentication 승인된 도메인에 배포 주소를 추가하고, 배포 주소에서 회원가입·로그인·새로고침·저장을 확인합니다.
+Hash 라우팅이라 새로고침 fallback은 필요하지 않습니다. 이 인스턴스의 HTTP 접속 주소는 `http://s.jedutools.io:21135/`입니다. Firebase Authentication 승인된 도메인에 `s.jedutools.io`를 추가하고, 배포 주소에서 가입·로그인·새로고침·저장을 확인합니다.
 
 ## 현재 확인이 필요한 외부 작업
 
