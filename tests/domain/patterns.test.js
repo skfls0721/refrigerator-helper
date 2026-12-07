@@ -2,6 +2,9 @@ import { describe, it, expect, vi } from 'vitest'
 import { ItemBuilder, ItemFactory, ItemState, ExpiryPolicyFactory, SortStrategy, ValidationChain, FridgeEventBus, rescuedScore, wasteRate } from '../../src/domain/item'
 import { CommandInvoker, ItemStatusCommand } from '../../src/domain/commands'
 import { FridgeService } from '../../src/services/FridgeService'
+import { decorateItemCard } from '../../src/domain/itemDecorators'
+import { PostBuilder } from '../../src/domain/post'
+import { CachedPostRepository } from '../../src/repositories/PostRepository'
 const good={name:'대파',category:'채소',qty:2,expiryDate:'2026-12-20',storage:'냉장',zone:'shared',status:'보관',ownerId:'u1',ownerName:'민지'}
 describe('냉장고 구조대 도메인 패턴',()=>{
  it('Singleton Firebase 구성 모듈은 단일 앱 인스턴스를 제공한다',async()=>{const m=await import('../../src/firebase');expect(m.app===null||typeof m.app==='object').toBe(true);expect((await import('../../src/firebase')).auth).toBe(m.auth)})
@@ -17,4 +20,7 @@ describe('냉장고 구조대 도메인 패턴',()=>{
  it('Facade는 품목 생성을 저장소에 연결한다',async()=>{const repo={save:vi.fn(async x=>x)};const svc=new FridgeService(repo);const result=await svc.add(good,{uid:'u1',displayName:'민지'},'f');expect(result.ownerId).toBe('u1');expect(repo.save).toHaveBeenCalled()})
  it('구조 점수와 낭비율 계산을 처리한다',()=>{expect(rescuedScore(2)).toBe(20);expect(wasteRate({discarded:1,consumed:2,rescued:1})).toBe(25);expect(wasteRate()).toBe(0)})
  it('보관방식별 임박 기준을 적용한다',()=>{expect(ExpiryPolicyFactory.forStorage('냉동').days).toBe(14);expect(ExpiryPolicyFactory.forStorage('실온').days).toBe(7)})
+ it('Decorator는 임박·내 음식·진행 중 구조 요청 배지를 조합한다',()=>{expect(decorateItemCard({...good,status:'임박'},{isOwn:true,rescuePending:true}).badges).toEqual(['임박','내 음식','구조 요청 중'])})
+ it('광장 Builder는 태그를 정리하고 제목 길이를 검증한다',()=>{expect(new PostBuilder().set('title','대파 요리').set('body','간단한 한 끼').set('ingredients',[' 대파 ','대파']).build().ingredients).toEqual(['대파']);expect(()=>new PostBuilder().set('title','x'.repeat(51)).build()).toThrow('50자 이하')})
+ it('Proxy는 글 목록 결과를 캐시하고 생성 후 비운다',async()=>{const repository={list:vi.fn().mockResolvedValue({posts:[]}),create:vi.fn().mockResolvedValue({id:'p1'})},proxy=new CachedPostRepository(repository);await proxy.list({sort:'latest'});await proxy.list({sort:'latest'});expect(repository.list).toHaveBeenCalledTimes(1);await proxy.create({});await proxy.list({sort:'latest'});expect(repository.list).toHaveBeenCalledTimes(2)})
 })
