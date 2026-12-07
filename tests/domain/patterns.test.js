@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ItemBuilder, ItemFactory, ItemState, ExpiryPolicyFactory, SortStrategy, ValidationChain, FridgeEventBus, rescuedScore, wasteRate } from '../../src/domain/item'
+import { ItemBuilder, ItemFactory, ItemState, ExpiryPolicyFactory, SortStrategy, ValidationChain, FridgeEventBus, rescuedScore, wasteRate, expiryLabel } from '../../src/domain/item'
 import { CommandInvoker, ItemStatusCommand } from '../../src/domain/commands'
 import { FridgeService } from '../../src/services/FridgeService'
 import { decorateItemCard } from '../../src/domain/itemDecorators'
@@ -29,4 +29,5 @@ describe('냉장고 구조대 도메인 패턴',()=>{
  it('냉장고 이름과 초대 코드를 저장 전에 검증한다',()=>{expect(validateFridgeName(' 우리집 ')).toBe('우리집');expect(()=>validateFridgeName('   ')).toThrow('이름을 입력');expect(normalizeInviteCode('ab23cd')).toBe('AB23CD');expect(()=>normalizeInviteCode('ABC')).toThrow('6자리')})
  it('여러 소속 문서가 조회되면 최근 소속과 대기 중 신청을 우선한다',()=>{expect(chooseMembership([{fid:'old',joinedAt:1},{fid:'new',joinedAt:2}]).fid).toBe('new');expect(chooseJoinRequest([{fid:'rejected',status:'rejected',requestedAt:9},{fid:'pending',status:'pending',requestedAt:1}]).fid).toBe('pending')})
  it('정적 요리 추천은 10개 이상이며 재료 목록을 갖는다',()=>{expect(recipes.length).toBeGreaterThanOrEqual(10);expect(recipes.every(recipe=>recipe.match.length>0)).toBe(true)})
+ it('냉장·냉동·실온의 임박 판정 경계일을 지킨다',()=>{const today=new Date(2026,11,8);expect(expiryLabel({storage:'냉장',expiryDate:'2026-12-11'},today).status).toBe('임박');expect(expiryLabel({storage:'냉장',expiryDate:'2026-12-12'},today).status).toBe('보관');expect(expiryLabel({storage:'냉동',expiryDate:'2026-12-22'},today).status).toBe('임박');expect(expiryLabel({storage:'냉동',expiryDate:'2026-12-23'},today).status).toBe('보관');expect(expiryLabel({storage:'실온',expiryDate:'2026-12-15'},today).status).toBe('임박');expect(expiryLabel({storage:'실온',expiryDate:'2026-12-16'},today).status).toBe('보관')})
 })
