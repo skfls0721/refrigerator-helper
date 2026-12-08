@@ -1,18 +1,28 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import LoginView from '../views/LoginView.vue'
 import DashboardView from '../views/DashboardView.vue'
+import FridgesView from '../views/FridgesView.vue'
 import CommunityView from '../views/CommunityView.vue'
+import NotFoundView from '../views/NotFoundView.vue'
+
 const router=createRouter({history:createWebHashHistory(),routes:[
  {path:'/login',component:LoginView},
+ {path:'/fridges',component:FridgesView},
+ {path:'/fridge/:fid/:section?',component:DashboardView},
  {path:'/community',component:CommunityView,meta:{public:true}},
  {path:'/community/new',component:CommunityView,meta:{public:true}},
  {path:'/community/:id',component:CommunityView,meta:{public:true}},
- {path:'/:pathMatch(.*)*',component:DashboardView},
+ {path:'/',redirect:'/fridges'},
+ {path:'/:pathMatch(.*)*',component:NotFoundView},
 ]})
+
 router.beforeEach(to=>{
  if(to.meta.public)return true
  const logged=localStorage.getItem('fridge-rescue-user')||window.__authUser
  if(!logged&&to.path!=='/login')return '/login'
- if(logged&&to.path==='/login')return '/'
+ if(logged&&to.path==='/login')return '/fridges'
+ const store=window.__appStore
+ if(to.params.fid&&store?.ready&&store.membershipStatus!=='loading'&&!store.memberships.some(row=>row.fid===to.params.fid))return '/fridges'
 })
+
 export default router
