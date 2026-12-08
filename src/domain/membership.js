@@ -9,9 +9,8 @@ export function chooseMembership(rows, fid=null) {
   return rows.length===1?rows[0]:null
 }
 
-export function selectMembership(rows,{requestedFid=null,lastFid=null}={}) {
+export function selectMembership(rows,{requestedFid=null}={}) {
   if(requestedFid)return rows.find(row=>row.fid===requestedFid)||null
-  if(lastFid){const remembered=rows.find(row=>row.fid===lastFid);if(remembered)return remembered}
   return rows.length===1?rows[0]:null
 }
 

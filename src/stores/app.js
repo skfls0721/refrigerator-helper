@@ -106,10 +106,8 @@ export const useAppStore=defineStore('app',{
     return
    }
    if(this.membership||this.fridge)this.clearSelectedFridge()
-   let last=''
-   try{last=localStorage.getItem(selectedFridgeKey)||''}catch{}
-   const next=selectMembership(memberships,{lastFid:last})
-   if(next){this.selectFridge(next.fid).catch(error=>this.notify(this.errorMessage(error,'냉장고를 열지 못했어요.')));return}
+   const only=selectMembership(memberships)
+   if(only){this.selectFridge(only.fid).catch(error=>this.notify(this.errorMessage(error,'냉장고를 열지 못했어요.')));return}
    this.membershipStatus=memberships.length>1?'choose':this.myJoinRequests.some(row=>row.status==='pending')?'pending':this.myJoinRequests.some(row=>row.status==='rejected')?'rejected':'none'
   },
   clearSelectedFridge(){
