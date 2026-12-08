@@ -22,13 +22,23 @@ const sample=user=>[
 ]
 
 export const useAppStore=defineStore('app',{
- state:()=>({user:null,ready:false,items:[],shopping:[],requests:[],activities:[],fridge:null,membership:null,memberships:[],selectedFridgeId:null,membershipStatus:'loading',myJoinRequests:[],joinRequests:[],members:[],activeNav:'overview',toast:'',inviteCode:'',unsubscribe:null,rescueUnsubscribe:null,membershipUnsubscribe:null,joinRequestUnsubscribe:null,ownerRequestsUnsubscribe:null,eventUnsubscribe:null}),
+ state:()=>({user:null,ready:false,items:[],shopping:[],requests:[],activities:[],fridge:null,membership:null,memberships:[],selectedFridgeId:null,membershipStatus:'loading',myJoinRequests:[],joinRequests:[],members:[],activeNav:'overview',toast:'',inviteCode:'',notificationsOpen:false,unsubscribe:null,rescueUnsubscribe:null,membershipUnsubscribe:null,joinRequestUnsubscribe:null,ownerRequestsUnsubscribe:null,eventUnsubscribe:null}),
  getters:{
   activeItems:s=>s.items.filter(i=>['보관','임박','만료'].includes(i.status)),
   pendingRequests:s=>s.requests.filter(r=>r.status==='pending'),
   pendingJoinRequests:s=>s.joinRequests.filter(r=>r.status==='pending'),
   pendingMyJoinRequests:s=>s.myJoinRequests.filter(r=>r.status==='pending'),
   isOwner:s=>s.membership?.role==='owner',
+  notifications:s=>{
+   const rows=[]
+   for(const request of s.myJoinRequests.filter(row=>['pending','rejected'].includes(row.status)))rows.push({id:`join-self-${request.fid}`,fid:request.fid,title:request.status==='pending'?'가입 신청 승인 대기 중':'가입 신청이 거절됐어요',detail:request.fridgeName||'초대받은 냉장고',at:request.requestedAt,target:'/fridges'})
+   for(const request of s.joinRequests.filter(row=>row.status==='pending'))rows.push({id:`join-owner-${request.uid}`,fid:s.selectedFridgeId,title:`${request.displayName}님의 가입 신청`,detail:'확인 후 승인 또는 거절해 주세요.',at:request.requestedAt,target:`/fridge/${s.selectedFridgeId}/rescue`})
+   for(const request of s.requests){
+    if(request.itemOwnerId===s.user?.uid&&request.status==='pending')rows.push({id:`rescue-in-${request.itemId}`,fid:s.selectedFridgeId,title:`${request.itemName} 구조 요청`,detail:`${request.requester||'구성원'}님이 구조를 요청했어요.`,at:request.createdAt,target:`/fridge/${s.selectedFridgeId}/rescue`})
+    else if(request.requesterId===s.user?.uid&&['approved','rejected'].includes(request.status))rows.push({id:`rescue-out-${request.itemId}`,fid:s.selectedFridgeId,title:request.status==='approved'?'구조 요청이 승인됐어요':'구조 요청이 거절됐어요',detail:request.itemName||'식재료',at:request.createdAt,target:`/fridge/${s.selectedFridgeId}/rescue`})
+   }
+   return rows.sort((a,b)=>(b.at?.toMillis?.()??b.at??0)-(a.at?.toMillis?.()??a.at??0))
+  },
  },
  actions:{
   async init(){
