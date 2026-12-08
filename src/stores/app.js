@@ -21,7 +21,7 @@ const sample=user=>[
 ]
 
 export const useAppStore=defineStore('app',{
- state:()=>({user:null,ready:false,items:[],shopping:[],requests:[],activities:[],fridge:null,membership:null,memberships:[],selectedFridgeId:null,membershipStatus:'loading',myJoinRequests:[],joinRequests:[],members:[],activeNav:'overview',toast:'',inviteCode:'',unsubscribe:null,membershipUnsubscribe:null,joinRequestUnsubscribe:null,ownerRequestsUnsubscribe:null,eventUnsubscribe:null}),
+ state:()=>({user:null,ready:false,items:[],shopping:[],requests:[],activities:[],fridge:null,membership:null,memberships:[],selectedFridgeId:null,membershipStatus:'loading',myJoinRequests:[],joinRequests:[],members:[],activeNav:'overview',toast:'',inviteCode:'',unsubscribe:null,rescueUnsubscribe:null,membershipUnsubscribe:null,joinRequestUnsubscribe:null,ownerRequestsUnsubscribe:null,eventUnsubscribe:null}),
  getters:{
   activeItems:s=>s.items.filter(i=>['보관','임박','만료'].includes(i.status)),
   pendingRequests:s=>s.requests.filter(r=>r.status==='pending'),
@@ -54,7 +54,7 @@ export const useAppStore=defineStore('app',{
    else this.membershipStatus='none'
   },
   stopFridgeWatchers(){
-   for(const key of ['unsubscribe','ownerRequestsUnsubscribe'])if(this[key]){this[key]();this[key]=null}
+   for(const key of ['unsubscribe','rescueUnsubscribe','ownerRequestsUnsubscribe'])if(this[key]){this[key]();this[key]=null}
   },
   stopWatchers(){
    this.stopFridgeWatchers()
@@ -110,6 +110,7 @@ export const useAppStore=defineStore('app',{
    this.members=await fridgeRepo.members(selectedId)
    if(this.membership?.role==='owner')this.ownerRequestsUnsubscribe=fridgeRepo.watchPendingJoinRequests(selectedId,rows=>{if(this.selectedFridgeId===selectedId)this.joinRequests=rows},error=>this.notify(this.errorMessage(error,'신청 목록을 불러오지 못했어요.')))
    this.unsubscribe=itemRepo.watch(selectedId,rows=>{if(this.selectedFridgeId===selectedId)this.items=rows},error=>this.notify(this.errorMessage(error,'실시간 동기화에 실패했어요.')))
+   this.rescueUnsubscribe=rescueRepo.watch(selectedId,rows=>{if(this.selectedFridgeId===selectedId)this.requests=rows},error=>this.notify(this.errorMessage(error,'구조 요청을 실시간으로 동기화하지 못했어요.')))
   },
   async login(email,password){
    if(firebaseEnabled){await signInWithEmailAndPassword(auth,email,password);return}
