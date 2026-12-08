@@ -68,6 +68,10 @@ export class FridgeRepository {
     await batch.commit()
     return {fid:id,uid:user.uid,displayName:user.displayName||'사용자',role:'owner',fridgeName:name}
   }
+  async renameFridge(fridgeId,name) {
+    if(firebaseEnabled) await updateDoc(doc(db,'fridges',fridgeId),{name})
+    else {const fridges=localRead('fridge-rescue-demo-fridges',{});fridges[fridgeId]={...(fridges[fridgeId]||{}),id:fridgeId,name};localStorage.setItem('fridge-rescue-demo-fridges',JSON.stringify(fridges))}
+  }
   async createInviteCode(fridgeId,fridgeName,user) {
     const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
     const bytes=crypto.getRandomValues(new Uint8Array(6))

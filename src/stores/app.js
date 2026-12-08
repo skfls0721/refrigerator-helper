@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged, updateProfile } from 'firebase/auth'
-import { addDoc, collection, doc, setDoc, serverTimestamp } from 'firebase/firestore'
-import { auth, db, firebaseEnabled } from '../firebase'
+import { firebaseEnabled } from '../firebase'
+import { authRepository } from '../repositories/AuthRepository'
+import { activityRepository } from '../repositories/ActivityRepository'
 import { fridgeService } from '../services/FridgeService'
 import { fridgeEvents } from '../domain/events'
 import { ItemRepository } from '../repositories/ItemRepository'
@@ -29,6 +29,7 @@ export const useAppStore=defineStore('app',{
   pendingJoinRequests:s=>s.joinRequests.filter(r=>r.status==='pending'),
   pendingMyJoinRequests:s=>s.myJoinRequests.filter(r=>r.status==='pending'),
   isOwner:s=>s.membership?.role==='owner',
+  firebaseConnected:()=>firebaseEnabled,
   notifications:s=>{
    const rows=[]
    for(const request of s.myJoinRequests.filter(row=>['pending','rejected'].includes(row.status)))rows.push({id:`join-self-${request.fid}`,fid:request.fid,title:request.status==='pending'?'가입 신청 승인 대기 중':'가입 신청이 거절됐어요',detail:request.fridgeName||'초대받은 냉장고',at:request.requestedAt,target:'/fridges'})
@@ -49,7 +50,7 @@ export const useAppStore=defineStore('app',{
    this.eventUnsubscribe=fridgeEvents.subscribe(()=>this.load())
    if(firebaseEnabled){
     let firstAuth=true
-    onAuthStateChanged(auth,async user=>{
+    authRepository.subscribe(async user=>{
      this.stopWatchers()
      this.user=user?{uid:user.uid,email:user.email,displayName:user.displayName||'사용자'}:null
      if(!user){this.resetAccountState();this.ready=true;if(firstAuth){firstAuth=false;resolveFirstAuth()}return}
@@ -130,14 +131,14 @@ export const useAppStore=defineStore('app',{
    this.rescueUnsubscribe=rescueRepo.watch(selectedId,rows=>{if(this.selectedFridgeId===selectedId)this.requests=rows},error=>this.notify(this.errorMessage(error,'구조 요청을 실시간으로 동기화하지 못했어요.')))
   },
   async login(email,password){
-   if(firebaseEnabled){await signInWithEmailAndPassword(auth,email,password);return}
+   if(firebaseEnabled){await authRepository.login(email,password);return}
    if(!email||password.length<6)throw new Error('이메일과 6자 이상의 비밀번호를 입력해 주세요.')
    this.user={uid:'demo-user',email,displayName:email.split('@')[0]}
    localStorage.setItem('fridge-rescue-user',JSON.stringify(this.user));localStorage.setItem('fridge-rescue-user-id',this.user.uid);localStorage.setItem('fridge-rescue-user-name',this.user.displayName)
    this.ready=true;await this.refreshMemberships()
   },
   async register(name,email,password){
-   if(firebaseEnabled){const cred=await createUserWithEmailAndPassword(auth,email,password);await updateProfile(cred.user,{displayName:name});return}
+   if(firebaseEnabled){await authRepository.register(name,email,password);return}
    if(password.length<6)throw new Error('비밀번호는 6자 이상이어야 해요.')
    this.user={uid:'demo-user',email,displayName:name||email.split('@')[0]}
    localStorage.setItem('fridge-rescue-user',JSON.stringify(this.user));localStorage.setItem('fridge-rescue-user-id',this.user.uid);localStorage.setItem('fridge-rescue-user-name',this.user.displayName)
@@ -145,14 +146,14 @@ export const useAppStore=defineStore('app',{
   },
   async logout(){
    this.stopWatchers()
-   if(firebaseEnabled)await signOut(auth)
+   if(firebaseEnabled)await authRepository.logout()
    else{localStorage.removeItem('fridge-rescue-user');this.user=null;this.resetAccountState()}
   },
   async updateDisplayName(value){
    const displayName=String(value||'').trim()
    if(!displayName||displayName.length>30)throw new Error('표시 이름은 1~30자로 입력해 주세요.')
    try{
-    if(firebaseEnabled){await updateProfile(auth.currentUser,{displayName});await setDoc(doc(db,'users',this.user.uid),{displayName},{merge:true})}
+    if(firebaseEnabled){await authRepository.updateDisplayName(this.user,displayName)}
     else{this.user={...this.user,displayName};localStorage.setItem('fridge-rescue-user',JSON.stringify(this.user));localStorage.setItem('fridge-rescue-user-name',displayName)}
     this.user={...this.user,displayName};this.notify('표시 이름을 변경했어요.')
    }catch(error){throw new Error(this.errorMessage(error,'표시 이름을 저장하지 못했어요.'))}
@@ -209,7 +210,7 @@ export const useAppStore=defineStore('app',{
    if(!this.isOwner||!this.fridge)return this.notify('냉장고 주인만 이름을 바꿀 수 있어요.')
    const clean=String(name||'').trim();if(!clean||clean.length>24)return this.notify('냉장고 이름은 1~24자로 입력해 주세요.')
    try{
-    if(firebaseEnabled)await setDoc(doc(db,'fridges',this.fridge.id),{name:clean},{merge:true})
+    if(firebaseEnabled)await fridgeRepo.renameFridge(this.fridge.id,clean)
     else{const fridges=JSON.parse(localStorage.getItem('fridge-rescue-demo-fridges')||'{}');fridges[this.fridge.id]={id:this.fridge.id,name:clean};localStorage.setItem('fridge-rescue-demo-fridges',JSON.stringify(fridges))}
     this.fridge={...this.fridge,name:clean};this.memberships=this.memberships.map(row=>row.fid===this.fridge.id?{...row,fridgeName:clean}:row);this.notify('냉장고 이름을 저장했어요.')
    }catch(error){this.notify(this.errorMessage(error,'이름을 저장하지 못했어요.'))}
@@ -221,7 +222,7 @@ export const useAppStore=defineStore('app',{
   activity(type,item){
    const fid=this.fridge?.id;if(!fid)return
    const entry={id:crypto.randomUUID(),type,itemName:item.name,actor:this.user?.displayName||'나',at:Date.now()};this.activities.unshift(entry);this.activities=this.activities.slice(0,30)
-   if(firebaseEnabled)addDoc(collection(db,'fridges',fid,'activity'),{type,actorId:this.user?.uid,itemId:item.id,itemName:item.name,at:serverTimestamp()}).catch(error=>this.notify(this.errorMessage(error,'활동 기록 저장에 실패했어요.')))
+   if(firebaseEnabled)activityRepository.add({type,actorId:this.user?.uid,itemId:item.id,itemName:item.name},fid).catch(error=>this.notify(this.errorMessage(error,'활동 기록 저장에 실패했어요.')))
    else localStorage.setItem(`fridge-rescue-activities-${fid}`,JSON.stringify(this.activities))
   },
   async addShopping(name){const item={id:crypto.randomUUID(),name,done:false,addedBy:this.user?.displayName||'나'};try{await fridgeRepo.saveShopping(item,this.fridge.id);this.shopping.unshift(item)}catch(error){this.notify(this.errorMessage(error,'저장에 실패했어요.'));throw error}},
