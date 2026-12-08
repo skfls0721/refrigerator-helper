@@ -24,7 +24,7 @@ const sample=user=>[
 ]
 
 export const useAppStore=defineStore('app',{
- state:()=>({user:null,ready:false,fatalError:false,fridgeLoading:false,retryAvailable:false,items:[],shopping:[],requests:[],activities:[],fridge:null,membership:null,memberships:[],selectedFridgeId:null,membershipStatus:'loading',myJoinRequests:[],joinRequests:[],members:[],activeNav:'overview',toast:'',inviteCode:'',notificationsOpen:false,unsubscribe:null,rescueUnsubscribe:null,membershipUnsubscribe:null,joinRequestUnsubscribe:null,ownerRequestsUnsubscribe:null,eventUnsubscribe:null}),
+ state:()=>({user:null,ready:false,fatalError:false,fridgeLoading:false,retryAvailable:false,shoppingBusy:false,items:[],shopping:[],requests:[],activities:[],fridge:null,membership:null,memberships:[],selectedFridgeId:null,membershipStatus:'loading',myJoinRequests:[],joinRequests:[],members:[],activeNav:'overview',toast:'',inviteCode:'',notificationsOpen:false,unsubscribe:null,rescueUnsubscribe:null,membershipUnsubscribe:null,joinRequestUnsubscribe:null,ownerRequestsUnsubscribe:null,eventUnsubscribe:null}),
  getters:{
   activeItems:s=>s.items.filter(i=>['보관','임박','만료'].includes(i.status)),
   pendingRequests:s=>s.requests.filter(r=>r.status==='pending'),
@@ -232,10 +232,10 @@ export const useAppStore=defineStore('app',{
    if(firebaseEnabled)activityRepository.add({type,actorId:this.user?.uid,itemId:item.id,itemName:item.name},fid).catch(error=>this.notify(this.errorMessage(error,'활동 기록 저장에 실패했어요.')))
    else localStorage.setItem(`fridge-rescue-activities-${fid}`,JSON.stringify(this.activities))
   },
-  async addShopping(name){const item={id:crypto.randomUUID(),name,done:false,addedBy:this.user?.displayName||'나'};try{await fridgeRepo.saveShopping(item,this.fridge.id);this.shopping.unshift(item)}catch(error){this.notifyWithRetry(this.errorMessage(error,'저장에 실패했어요.'),()=>this.addShopping(name));throw error}},
-  async toggleShopping(item){const updated={...item,done:!item.done};try{await fridgeRepo.saveShopping(updated,this.fridge.id);Object.assign(item,updated)}catch(error){this.notifyWithRetry(this.errorMessage(error,'저장에 실패했어요.'),()=>this.toggleShopping(item))}},
-  async deleteShopping(item){try{await fridgeRepo.removeShopping(item.id,this.fridge.id);this.shopping=this.shopping.filter(row=>row.id!==item.id)}catch(error){this.notifyWithRetry(this.errorMessage(error,'삭제에 실패했어요.'),()=>this.deleteShopping(item))}},
-  async clearCompletedShopping(){const completed=this.shopping.filter(item=>item.done);try{await fridgeRepo.removeCompletedShopping(completed,this.fridge.id);this.shopping=this.shopping.filter(item=>!item.done)}catch(error){this.notify(this.errorMessage(error,'완료 항목을 정리하지 못했어요.'))}},
+  async addShopping(name,id=crypto.randomUUID()){if(this.shoppingBusy)return;this.shoppingBusy=true;const item={id,name,done:false,addedBy:this.user?.displayName||'나'};try{await fridgeRepo.saveShopping(item,this.fridge.id);this.shopping=[item,...this.shopping.filter(row=>row.id!==id)]}catch(error){this.notifyWithRetry(this.errorMessage(error,'저장에 실패했어요.'),()=>this.addShopping(name,id).then(()=>this.notify('장보기 목록에 추가했어요.')));throw error}finally{this.shoppingBusy=false}},
+  async toggleShopping(item){if(this.shoppingBusy)return;this.shoppingBusy=true;const updated={...item,done:!item.done};try{await fridgeRepo.saveShopping(updated,this.fridge.id);Object.assign(item,updated)}catch(error){this.notifyWithRetry(this.errorMessage(error,'저장에 실패했어요.'),()=>this.toggleShopping(item))}finally{this.shoppingBusy=false}},
+  async deleteShopping(item){if(this.shoppingBusy)return;this.shoppingBusy=true;try{await fridgeRepo.removeShopping(item.id,this.fridge.id);this.shopping=this.shopping.filter(row=>row.id!==item.id)}catch(error){this.notifyWithRetry(this.errorMessage(error,'삭제에 실패했어요.'),()=>this.deleteShopping(item))}finally{this.shoppingBusy=false}},
+  async clearCompletedShopping(){if(this.shoppingBusy)return;this.shoppingBusy=true;const completed=this.shopping.filter(item=>item.done);try{await fridgeRepo.removeCompletedShopping(completed,this.fridge.id);this.shopping=this.shopping.filter(item=>!item.done)}catch(error){this.notifyWithRetry(this.errorMessage(error,'완료 항목을 정리하지 못했어요.'),()=>this.clearCompletedShopping())}finally{this.shoppingBusy=false}},
   async requestRescue(item){
    if(item.ownerId===this.user?.uid)return this.notify('내가 등록한 식재료는 직접 구조 요청할 수 없어요.')
    if(!['임박','만료'].includes(item.status))return this.notify('임박한 식재료만 구조를 요청할 수 있어요.')

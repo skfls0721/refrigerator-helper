@@ -54,4 +54,14 @@ describe('문서 상태 기반 알림', () => {
     vi.runOnlyPendingTimers()
     vi.useRealTimers()
   })
+
+  it('장보기 저장은 중복 클릭을 막고 같은 재시도 ID를 한 줄로 유지한다', async () => {
+    localStorage.clear()
+    const store = useAppStore()
+    store.fridge = { id: 'fridge-1' }
+    store.user = { uid: 'member', displayName: '준호' }
+    await Promise.all([store.addShopping('우유', 'shopping-1'), store.addShopping('우유', 'shopping-1')])
+    expect(store.shopping).toHaveLength(1)
+    expect(store.shopping[0].id).toBe('shopping-1')
+  })
 })
