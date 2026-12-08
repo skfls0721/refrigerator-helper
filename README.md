@@ -59,7 +59,7 @@ posts/{pid}                          authorId, authorName, title, body, ingredie
 |---|---|---|
 | Singleton | `src/firebase/index.js` | Firebase 앱·Auth·Firestore 인스턴스 단일화 |
 | Repository | `src/repositories/*Repository.js` | Firestore 접근 및 로컬 데모 저장 분리 |
-| Adapter | Item/Post Repository | Firestore 문서와 도메인 객체 변환 |
+| Adapter | `src/adapters/ItemAdapter.js`, `PostAdapter.js` | Firestore 문서와 도메인 객체 변환 |
 | Factory Method / Builder | `src/domain/item.js`, `src/domain/post.js` | 품목 기본값 및 글·품목 검증 |
 | State / Strategy | `src/domain/item.js` | 품목 전이, 임박 판정과 정렬 정책 |
 | Observer | `src/domain/events.js`, Repository 구독 | 품목·신청 변경 반영 |

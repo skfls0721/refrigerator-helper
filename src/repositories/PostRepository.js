@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore'
 import { db, firebaseEnabled } from '../firebase'
 import { PostSortStrategy } from '../domain/post'
+import { PostAdapter, toMillis } from '../adapters/PostAdapter'
 
 const localPosts=()=>JSON.parse(localStorage.getItem('community-posts')||'null')||[
  {id:'demo-post-1',title:'냉장고 속 대파로 10분 볶음밥',body:'유통기한이 가까운 대파와 계란으로 간단하게 한 끼 해결했어요. 대파를 먼저 볶아 향을 내면 더 맛있어요!',ingredients:['대파','계란','밥'],authorId:'demo-member',authorName:'민지',createdAt:Date.now()-3600000,updatedAt:Date.now()-3600000,likesCount:4},
@@ -13,11 +14,6 @@ const localPosts=()=>JSON.parse(localStorage.getItem('community-posts')||'null')
  {id:'demo-post-5',title:'남은 밥으로 만드는 주먹밥',body:'남은 밥에 김가루와 참기름, 잘게 썬 채소를 넣어 동그랗게 뭉쳐요.',ingredients:['밥','김','채소'],authorId:'demo-friend',authorName:'준호',createdAt:Date.now()-259200000,updatedAt:Date.now()-259200000,likesCount:3},
 ]
 const writeLocal=posts=>localStorage.setItem('community-posts',JSON.stringify(posts))
-const toMillis=value=>value?.toMillis?.()??value??Date.now()
-export const PostAdapter={
- fromDocument(s){const d=s.data();return{id:s.id,...d,createdAt:toMillis(d.createdAt),updatedAt:toMillis(d.updatedAt)}},
- toDocument(post){const {id,likesCount,...data}=post;return data},
-}
 export class PostRepository {
  async list({sort='latest',ingredient=null,cursor=null,pageSize=12}={}){
   if(!firebaseEnabled){let posts=localPosts();if(ingredient)posts=posts.filter(p=>p.ingredients.includes(ingredient));posts.sort(PostSortStrategy[sort]||PostSortStrategy.latest);const start=cursor?posts.findIndex(p=>p.id===cursor)+1:0;return{posts:posts.slice(start,start+pageSize),nextCursor:posts[start+pageSize-1]?.id||null}}

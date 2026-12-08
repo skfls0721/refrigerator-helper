@@ -10,11 +10,13 @@ import { chooseJoinRequest, chooseMembership, selectMembership } from '../../src
 import recipes from '../../src/data/recipes.json'
 import { authErrorMessage } from '../../src/domain/authErrors'
 import { CommunityService } from '../../src/services/CommunityService'
+import { ItemAdapter } from '../../src/adapters/ItemAdapter'
+import { PostAdapter } from '../../src/adapters/PostAdapter'
 const good={name:'대파',category:'채소',qty:2,expiryDate:'2026-12-20',storage:'냉장',zone:'shared',status:'보관',ownerId:'u1',ownerName:'민지'}
 describe('냉장고 구조대 도메인 패턴',()=>{
  it('Singleton Firebase 구성 모듈은 단일 앱 인스턴스를 제공한다',async()=>{const m=await import('../../src/firebase');expect(m.app===null||typeof m.app==='object').toBe(true);expect((await import('../../src/firebase')).auth).toBe(m.auth)})
  it('Repository 계약은 목록·저장 작업을 서비스에서 위임받는다',async()=>{const repo={list:vi.fn().mockResolvedValue([good]),save:vi.fn().mockResolvedValue(good)};const svc=new FridgeService(repo);expect(await svc.list('f1')).toEqual([good]);expect(repo.list).toHaveBeenCalledWith('f1')})
- it('Adapter는 Firestore timestamp를 숫자로 변환한다',async()=>{const {ItemAdapter}=await import('../../src/repositories/ItemRepository');expect(ItemAdapter.fromDocument({id:'a',data:()=>({createdAt:{toMillis:()=>42},name:'대파'})})).toMatchObject({id:'a',createdAt:42})})
+ it('Item·Post Adapter는 Timestamp를 숫자로 바꾸고 저장 전 UI 필드를 제거한다',()=>{const item=ItemAdapter.fromDocument({id:'a',data:()=>({createdAt:{toMillis:()=>42},closedAt:{toMillis:()=>50},name:'대파'})});expect(item).toMatchObject({id:'a',createdAt:42,closedAt:50});expect(ItemAdapter.toDocument(item)).not.toHaveProperty('id');const post=PostAdapter.fromDocument({id:'p1',data:()=>({createdAt:{toMillis:()=>75},updatedAt:{toMillis:()=>90},title:'공유',likesCount:3})});expect(post).toMatchObject({createdAt:75,updatedAt:90});expect(PostAdapter.toDocument(post)).not.toHaveProperty('likesCount')})
  it('Factory Method는 종류별 보관 기본값을 만든다',()=>{expect(ItemFactory.create('냉동식품',{name:'블루베리'})).toMatchObject({storage:'냉동',category:'냉동식품'})})
  it('품목 폼에 종류별 보관·유통기한 제안을 제공하고 로컬 날짜를 유지한다',()=>{expect(ItemFactory.defaults('냉동식품',new Date(2026,11,8,12))).toEqual({storage:'냉동',expiryDate:'2027-01-07'});expect(ItemFactory.defaults('육류',new Date(2026,11,8,12))).toEqual({storage:'냉장',expiryDate:'2026-12-11'})})
  it('Builder는 필수값 누락을 거절한다',()=>{expect(()=>new ItemBuilder().set('qty',1).build()).toThrow('품목 이름')})

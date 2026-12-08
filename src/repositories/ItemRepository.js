@@ -1,11 +1,6 @@
 import { collection, doc, getDocs, setDoc, deleteDoc, onSnapshot, query, orderBy } from 'firebase/firestore'
 import { db, firebaseEnabled } from '../firebase'
-
-// Adapter: Firestore timestamps/documents become plain domain objects and back.
-export const ItemAdapter = {
-  fromDocument(snapshot) { const data=snapshot.data(); return { id:snapshot.id, ...data, createdAt:data.createdAt?.toMillis?.() ?? data.createdAt ?? Date.now() } },
-  toDocument(item) { const {id,...data}=item; return data },
-}
+import { ItemAdapter } from '../adapters/ItemAdapter'
 export class ItemRepository {
   constructor(storage=globalThis.localStorage) { this.storage=storage }
   keyFor(fridgeId='demo') { return `fridge-rescue-items-${fridgeId}` }
