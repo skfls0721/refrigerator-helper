@@ -215,13 +215,13 @@ export const useAppStore=defineStore('app',{
    if(!['임박','만료'].includes(item.status))return this.notify('임박한 식재료만 구조를 요청할 수 있어요.')
    if(this.requests.some(row=>row.itemId===item.id&&row.status==='pending'))return this.notify('이미 진행 중인 구조 요청이 있어요.')
    const request={itemId:item.id,itemOwnerId:item.ownerId,itemName:item.name,requesterId:this.user.uid,requester:this.user.displayName,status:item.zone==='shared'?'approved':'pending',createdAt:Date.now()}
-   try{await rescueRepo.save(request,this.fridge.id);this.requests=[request,...this.requests.filter(row=>row.itemId!==item.id)];if(item.zone==='shared'){await this.closeItem(item,'구조');this.notify('구조 성공! 10점이 적립됐어요 🎉')}else this.notify('주인에게 구조 요청을 보냈어요.')}
+   try{await rescueRepo.save(request,this.fridge.id,{completeItem:item.zone==='shared',item});this.requests=[request,...this.requests.filter(row=>row.itemId!==item.id)];if(item.zone==='shared'){Object.assign(item,{status:'구조',closedAt:Date.now()});this.activity('구조',item);this.notify('구조 성공! 10점이 적립됐어요 🎉')}else this.notify('주인에게 구조 요청을 보냈어요.')}
    catch(error){this.notify(this.errorMessage(error,'구조 요청을 저장하지 못했어요.'))}
   },
   async resolveRequest(request,approved){
    if(request.itemOwnerId!==this.user?.uid)return this.notify('식재료를 등록한 사람만 구조 요청을 처리할 수 있어요.')
    const item=this.items.find(row=>row.id===request.itemId);if(request.status!=='pending')return this.notify('이미 처리된 요청이에요.')
-   try{if(approved&&item)await this.closeItem(item,'구조');await rescueRepo.update({...request,status:approved?'approved':'rejected'},this.fridge.id);request.status=approved?'approved':'rejected';this.notify(approved?'구조 요청을 승인했어요.':'구조 요청을 거절했어요.')}
+   try{await rescueRepo.resolve(request,approved,this.fridge.id,item);request.status=approved?'approved':'rejected';if(approved&&item){Object.assign(item,{status:'구조',closedAt:Date.now()});this.activity('구조',item)}this.notify(approved?'구조 요청을 승인했어요.':'구조 요청을 거절했어요.')}
    catch(error){this.notify(this.errorMessage(error,'요청 처리에 실패했어요.'))}
   },
   errorMessage(error,fallback='요청을 처리하지 못했어요.'){

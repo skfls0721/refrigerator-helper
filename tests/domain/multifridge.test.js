@@ -42,4 +42,27 @@ describe('다중 냉장고 저장소 격리',()=>{
   expect((await fridges.shoppingList('fridge-b'))[0].name).toBe('B 달걀')
   expect(await rescues.list('fridge-b')).toEqual([])
  })
+
+ it('공용 품목의 즉시 구조 성공을 요청과 품목 상태에 함께 기록한다',async()=>{
+  const items=new ItemRepository(localStorage),rescues=new RescueRepository()
+  const item={id:'shared-1',name:'대파',category:'채소',qty:1,expiryDate:'2026-12-10',storage:'냉장',zone:'shared',ownerId:'owner',status:'임박'}
+  await items.save(item,'fridge-a')
+  await rescues.save({itemId:item.id,itemOwnerId:'owner',requesterId:'guest',status:'approved'},'fridge-a',{completeItem:true,item})
+  expect((await rescues.list('fridge-a'))[0].status).toBe('approved')
+  expect((await items.list('fridge-a'))[0].status).toBe('구조')
+ })
+
+ it('개인 품목의 승인·거절은 요청 상태와 승인된 품목만 종료 처리한다',async()=>{
+  const items=new ItemRepository(localStorage),rescues=new RescueRepository()
+  const approved={id:'private-1',name:'우유',category:'유제품',qty:1,expiryDate:'2026-12-10',storage:'냉장',zone:'personal',ownerId:'owner',status:'임박'}
+  const rejected={...approved,id:'private-2',name:'두부'}
+  await items.save(approved,'fridge-a');await items.save(rejected,'fridge-a')
+  await rescues.save({itemId:approved.id,status:'pending'},'fridge-a')
+  await rescues.save({itemId:rejected.id,status:'pending'},'fridge-a')
+  await rescues.resolve({itemId:approved.id},true,'fridge-a',approved)
+  await rescues.resolve({itemId:rejected.id},false,'fridge-a',rejected)
+  expect((await items.list('fridge-a')).find(row=>row.id===approved.id).status).toBe('구조')
+  expect((await items.list('fridge-a')).find(row=>row.id===rejected.id).status).toBe('임박')
+  expect((await rescues.list('fridge-a')).map(row=>row.status).sort()).toEqual(['approved','rejected'])
+ })
 })
