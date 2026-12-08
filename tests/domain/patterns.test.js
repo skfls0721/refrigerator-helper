@@ -9,6 +9,7 @@ import { normalizeInviteCode, validateFridgeName } from '../../src/domain/fridge
 import { chooseJoinRequest, chooseMembership, selectMembership } from '../../src/domain/membership'
 import recipes from '../../src/data/recipes.json'
 import { authErrorMessage } from '../../src/domain/authErrors'
+import { CommunityService } from '../../src/services/CommunityService'
 const good={name:'대파',category:'채소',qty:2,expiryDate:'2026-12-20',storage:'냉장',zone:'shared',status:'보관',ownerId:'u1',ownerName:'민지'}
 describe('냉장고 구조대 도메인 패턴',()=>{
  it('Singleton Firebase 구성 모듈은 단일 앱 인스턴스를 제공한다',async()=>{const m=await import('../../src/firebase');expect(m.app===null||typeof m.app==='object').toBe(true);expect((await import('../../src/firebase')).auth).toBe(m.auth)})
@@ -34,4 +35,5 @@ describe('냉장고 구조대 도메인 패턴',()=>{
  it('정적 요리 추천은 10개 이상이며 재료 목록을 갖는다',()=>{expect(recipes.length).toBeGreaterThanOrEqual(10);expect(recipes.every(recipe=>recipe.match.length>0)).toBe(true)})
  it('냉장·냉동·실온의 임박 판정 경계일을 지킨다',()=>{const today=new Date(2026,11,8);expect(expiryLabel({storage:'냉장',expiryDate:'2026-12-11'},today).status).toBe('임박');expect(expiryLabel({storage:'냉장',expiryDate:'2026-12-12'},today).status).toBe('보관');expect(expiryLabel({storage:'냉동',expiryDate:'2026-12-22'},today).status).toBe('임박');expect(expiryLabel({storage:'냉동',expiryDate:'2026-12-23'},today).status).toBe('보관');expect(expiryLabel({storage:'실온',expiryDate:'2026-12-15'},today).status).toBe('임박');expect(expiryLabel({storage:'실온',expiryDate:'2026-12-16'},today).status).toBe('보관')})
  it('Firebase 로그인 오류를 사용자용 한국어 안내로 바꾼다',()=>{expect(authErrorMessage({code:'auth/invalid-credential'})).toContain('이메일 또는 비밀번호');expect(authErrorMessage({code:'auth/network-request-failed'})).toContain('네트워크');expect(authErrorMessage({code:'auth/unexpected',message:'기타 오류'})).toBe('기타 오류')})
+ it('광장 글과 댓글 삭제는 작성자 또는 해당 글 작성자에게만 허용한다',async()=>{const repository={get:vi.fn().mockResolvedValue({id:'p1',authorId:'owner'}),comments:vi.fn().mockResolvedValue([{id:'c1',authorId:'commenter'}]),remove:vi.fn(),removeComment:vi.fn()};const service=new CommunityService(repository);await expect(service.remove('p1',{uid:'other'})).rejects.toThrow('작성자만');await service.remove('p1',{uid:'owner'});await expect(service.removeComment('p1','c1',{uid:'other'})).rejects.toThrow('댓글 작성자');await service.removeComment('p1','c1',{uid:'owner'});await service.removeComment('p1','c1',{uid:'commenter'});expect(repository.remove).toHaveBeenCalledTimes(1);expect(repository.removeComment).toHaveBeenCalledTimes(2)})
 })
