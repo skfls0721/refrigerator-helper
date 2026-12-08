@@ -12,6 +12,7 @@ export class CommunityService {
  async removeComment(postId,commentId,user){const [post,comments]=await Promise.all([this.repository.get(postId),this.repository.comments(postId)]),comment=comments.find(row=>row.id===commentId);if(!user||!comment||![comment.authorId,post?.authorId].includes(user.uid))throw new Error('댓글 작성자 또는 글 작성자만 삭제할 수 있어요.');return this.repository.removeComment(postId,commentId)}
  toggleLike(id,uid){return this.repository.toggleLike(id,uid)}
  hasLiked(id,uid){return this.repository.hasLiked(id,uid)}
+ hasReported(id,uid){return this.repository.hasReported(id,uid)}
  report(id,uid,reason){return this.repository.report(id,uid,reason)}
 }
 export const communityService=new CommunityService()

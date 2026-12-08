@@ -32,6 +32,7 @@ export class PostRepository {
  async removeComment(postId,commentId){if(!firebaseEnabled){const key=`community-comments-${postId}`;localStorage.setItem(key,JSON.stringify(JSON.parse(localStorage.getItem(key)||'[]').filter(c=>c.id!==commentId)));return}await deleteDoc(doc(db,'posts',postId,'comments',commentId))}
  async toggleLike(postId,uid){if(!firebaseEnabled){const key=`community-likes-${postId}`,likes=JSON.parse(localStorage.getItem(key)||'[]'),liked=likes.includes(uid);localStorage.setItem(key,JSON.stringify(liked?likes.filter(x=>x!==uid):[...likes,uid]));const posts=localPosts().map(p=>p.id===postId?{...p,likesCount:Math.max(0,p.likesCount+(liked?-1:1))}:p);writeLocal(posts);return!liked}const ref=doc(db,'posts',postId,'likes',uid),parent=doc(db,'posts',postId);return runTransaction(db,async tx=>{const [like,post]=await Promise.all([tx.get(ref),tx.get(parent)]);if(!post.exists())throw new Error('글을 찾을 수 없어요.');const count=Number(post.data().likesCount)||0;if(like.exists()){tx.delete(ref);tx.update(parent,{likesCount:Math.max(0,count-1)});return false}tx.set(ref,{uid,createdAt:serverTimestamp()});tx.update(parent,{likesCount:count+1});return true})}
  async hasLiked(postId,uid){if(!uid)return false;if(!firebaseEnabled)return JSON.parse(localStorage.getItem(`community-likes-${postId}`)||'[]').includes(uid);return(await getDoc(doc(db,'posts',postId,'likes',uid))).exists()}
+ async hasReported(postId,uid){if(!uid)return false;if(!firebaseEnabled)return JSON.parse(localStorage.getItem(`community-reports-${postId}`)||'[]').includes(uid);return(await getDoc(doc(db,'posts',postId,'reports',uid))).exists()}
  async report(postId,uid,reason){if(!firebaseEnabled){const key=`community-reports-${postId}`,reports=JSON.parse(localStorage.getItem(key)||'[]');if(reports.includes(uid))throw new Error('이미 신고한 글이에요.');reports.push(uid);localStorage.setItem(key,JSON.stringify(reports));return}const ref=doc(db,'posts',postId,'reports',uid);if((await getDoc(ref)).exists())throw new Error('이미 신고한 글이에요.');await setDoc(ref,{uid,reason,createdAt:serverTimestamp()})}
 }
 export class CachedPostRepository {
@@ -46,5 +47,6 @@ export class CachedPostRepository {
  async removeComment(postId,commentId){return this.repository.removeComment(postId,commentId)}
  async toggleLike(id,uid){const result=await this.repository.toggleLike(id,uid);this.cache.clear();return result}
  async hasLiked(id,uid){return this.repository.hasLiked(id,uid)}
+ async hasReported(id,uid){return this.repository.hasReported(id,uid)}
  async report(id,uid,reason){return this.repository.report(id,uid,reason)}
 }
