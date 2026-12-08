@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing'
 import { collection, collectionGroup, doc, getDoc, getDocs, query, setDoc, updateDoc, deleteDoc, where, writeBatch } from 'firebase/firestore'
 let env
-const validItem={name:'대파',category:'채소',qty:2,expiryDate:'2026-12-20',storage:'냉장',zone:'shared',ownerId:'owner',ownerName:'민지',status:'보관'}
+const validItem={name:'대파',category:'채소',qty:2,expiryDate:'2026-12-20',storage:'냉장',zone:'shared',ownerId:'owner',ownerName:'민지',status:'보관',memo:'',createdAt:Date.now()}
 beforeAll(async()=>{env=await initializeTestEnvironment({projectId:'demo-fridge-rescue',firestore:{rules:await readFile('firestore.rules','utf8')}})})
 afterAll(async()=>{await env.cleanup()})
 beforeEach(async()=>{await env.clearFirestore();await env.withSecurityRulesDisabled(async context=>{const db=context.firestore();await setDoc(doc(db,'fridges/f1'),{name:'우리집',ownerId:'owner'});await setDoc(doc(db,'fridges/f1/members/owner'),{uid:'owner',role:'owner',displayName:'민지'});await setDoc(doc(db,'fridges/f1/members/member'),{uid:'member',role:'member',displayName:'준호'});await setDoc(doc(db,'fridges/f1/items/shared'),validItem);await setDoc(doc(db,'fridges/f1/items/private'),{...validItem,zone:'personal'});await setDoc(doc(db,'inviteCodes/ABC123'),{fridgeId:'f1',fridgeName:'우리집',createdBy:'owner'});await setDoc(doc(db,'posts/public-post'),{authorId:'owner',authorName:'민지',title:'공개 글',body:'재료 이야기',ingredients:['대파'],likesCount:0})})})
