@@ -15,6 +15,7 @@ describe('냉장고 구조대 도메인 패턴',()=>{
  it('Repository 계약은 목록·저장 작업을 서비스에서 위임받는다',async()=>{const repo={list:vi.fn().mockResolvedValue([good]),save:vi.fn().mockResolvedValue(good)};const svc=new FridgeService(repo);expect(await svc.list('f1')).toEqual([good]);expect(repo.list).toHaveBeenCalledWith('f1')})
  it('Adapter는 Firestore timestamp를 숫자로 변환한다',async()=>{const {ItemAdapter}=await import('../../src/repositories/ItemRepository');expect(ItemAdapter.fromDocument({id:'a',data:()=>({createdAt:{toMillis:()=>42},name:'대파'})})).toMatchObject({id:'a',createdAt:42})})
  it('Factory Method는 종류별 보관 기본값을 만든다',()=>{expect(ItemFactory.create('냉동식품',{name:'블루베리'})).toMatchObject({storage:'냉동',category:'냉동식품'})})
+ it('품목 폼에 종류별 보관·유통기한 제안을 제공하고 로컬 날짜를 유지한다',()=>{expect(ItemFactory.defaults('냉동식품',new Date(2026,11,8,12))).toEqual({storage:'냉동',expiryDate:'2027-01-07'});expect(ItemFactory.defaults('육류',new Date(2026,11,8,12))).toEqual({storage:'냉장',expiryDate:'2026-12-11'})})
  it('Builder는 필수값 누락을 거절한다',()=>{expect(()=>new ItemBuilder().set('qty',1).build()).toThrow('품목 이름')})
  it('State는 종료한 품목 편집을 금지한다',()=>{expect(new ItemState('폐기').canEdit()).toBe(false);expect(()=>new ItemState('폐기').transition('소비')).toThrow()})
  it('Strategy는 임박순·소유자순 등 정렬을 교체한다',()=>{expect([{...good,ownerName:'준호'},{...good,ownerName:'가람'}].sort(SortStrategy.owner)[0].ownerName).toBe('가람')})

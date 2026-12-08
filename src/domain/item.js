@@ -25,10 +25,14 @@ export const SortStrategy = {
   category: (a,b) => a.category.localeCompare(b.category),
 }
 export class ItemFactory {
-  static create(category, overrides = {}) {
+  static defaults(category, today = new Date()) {
     const days = ({채소:5, 유제품:7, 육류:3, 냉동식품:30, 과일:7})[category] || 7
-    const date = new Date(); date.setDate(date.getDate()+days)
-    return new ItemBuilder().set('category', category).set('storage', category==='냉동식품'?'냉동':'냉장').set('expiryDate', date.toISOString().slice(0,10)).set('qty',1).set('zone','shared').set('status','보관').set('memo','').set('ownerId','').set('ownerName','나').set('createdAt',Date.now()).assign(overrides).build()
+    const date = new Date(today); date.setDate(date.getDate()+days)
+    const expiryDate = [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
+    return { storage: category==='냉동식품'?'냉동':'냉장', expiryDate }
+  }
+  static create(category, overrides = {}) {
+    return new ItemBuilder().set('category', category).assign(ItemFactory.defaults(category)).set('qty',1).set('zone','shared').set('status','보관').set('memo','').set('ownerId','').set('ownerName','나').set('createdAt',Date.now()).assign(overrides).build()
   }
 }
 export class ItemBuilder {
