@@ -16,13 +16,14 @@ const router=createRouter({history:createWebHashHistory(),routes:[
  {path:'/:pathMatch(.*)*',component:NotFoundView},
 ]})
 
-router.beforeEach(to=>{
+router.beforeEach(async to=>{
  if(to.meta.public)return true
- const logged=localStorage.getItem('fridge-rescue-user')||window.__authUser
+ const store=window.__appStore
+ if(store&&!store.ready&&window.__authReady)await window.__authReady
+ const logged=Boolean(store?.user)||Boolean(localStorage.getItem('fridge-rescue-user'))
  if(!logged&&to.path!=='/login')return '/login'
  if(logged&&to.path==='/login')return '/fridges'
- const store=window.__appStore
- if(to.params.fid&&store?.ready&&store.membershipStatus!=='loading'&&!store.memberships.some(row=>row.fid===to.params.fid))return '/fridges'
+ if(to.params.fid&&!store?.memberships.some(row=>row.fid===to.params.fid))return '/fridges'
 })
 
 export default router

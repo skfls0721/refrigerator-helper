@@ -16,7 +16,7 @@ function syncFridgeRoute(){
  }
  if(path==='/fridges'&&store.memberships.length===1&&store.fridge)router.replace(`/fridge/${store.fridge.id}/overview`)
 }
-onMounted(()=>{window.__appStore=store;store.init();window.addEventListener('online',setOnline);window.addEventListener('offline',setOnline)})
+onMounted(()=>{window.addEventListener('online',setOnline);window.addEventListener('offline',setOnline)})
 onBeforeUnmount(()=>{window.removeEventListener('online',setOnline);window.removeEventListener('offline',setOnline)})
 watch(()=>store.user,user=>{window.__authUser=user;if(user&&router.currentRoute.value.path==='/login')router.replace('/fridges');if(!user&&router.currentRoute.value.path!=='/login'&&!router.currentRoute.value.path.startsWith('/community'))router.replace('/login')})
 watch(()=>[store.ready,store.user?.uid,store.membershipStatus,store.selectedFridgeId,store.memberships.length],syncFridgeRoute)

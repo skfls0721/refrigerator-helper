@@ -12,6 +12,7 @@ import { selectMembership } from '../domain/membership'
 
 const itemRepo=new ItemRepository(), fridgeRepo=new FridgeRepository(), rescueRepo=new RescueRepository(), invoker=new CommandInvoker()
 const selectedFridgeKey='fridge-rescue-last-fridge'
+let appInitialization=null
 const sample=user=>[
  {id:'sample-1',name:'대파',category:'채소',qty:2,expiryDate:new Date(Date.now()+86400000).toISOString().slice(0,10),storage:'냉장',zone:'shared',ownerId:user.uid,ownerName:user.displayName,status:'보관',memo:'송송 썰어 냉동해도 좋아요',createdAt:Date.now()},
  {id:'sample-2',name:'우유',category:'유제품',qty:1,expiryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),storage:'냉장',zone:'shared',ownerId:user.uid,ownerName:user.displayName,status:'보관',memo:'아침 시리얼용',createdAt:Date.now()},
@@ -31,27 +32,33 @@ export const useAppStore=defineStore('app',{
  },
  actions:{
   async init(){
+   if(appInitialization)return appInitialization
+   let resolveFirstAuth
+   appInitialization=new Promise(resolve=>{resolveFirstAuth=resolve})
    if(this.eventUnsubscribe)this.eventUnsubscribe()
    this.eventUnsubscribe=fridgeEvents.subscribe(()=>this.load())
    if(firebaseEnabled){
+    let firstAuth=true
     onAuthStateChanged(auth,async user=>{
      this.stopWatchers()
      this.user=user?{uid:user.uid,email:user.email,displayName:user.displayName||'사용자'}:null
-     this.ready=true
-     if(!user){this.resetAccountState();return}
+     if(!user){this.resetAccountState();this.ready=true;if(firstAuth){firstAuth=false;resolveFirstAuth()}return}
      try{
       await fridgeRepo.ensureUserProfile(this.user)
       await this.refreshMemberships()
       this.membershipUnsubscribe=fridgeRepo.watchMemberships(user.uid,rows=>this.receiveMemberships(rows),error=>this.notify(this.errorMessage(error,'소속 정보를 불러오지 못했어요.')))
       this.joinRequestUnsubscribe=fridgeRepo.watchJoinRequests(user.uid,rows=>this.receiveJoinRequests(rows),error=>this.notify(this.errorMessage(error,'가입 신청을 불러오지 못했어요.')))
-     }catch(error){this.notify(this.errorMessage(error,'계정 정보를 불러오지 못했어요.'))}
-    })
-    return
+     }catch(error){this.membershipStatus='none';this.notify(this.errorMessage(error,'계정 정보를 불러오지 못했어요.'))}
+     finally{this.ready=true;if(firstAuth){firstAuth=false;resolveFirstAuth()}}
+    },error=>{this.ready=true;this.membershipStatus='none';this.notify(this.errorMessage(error,'로그인 상태를 확인하지 못했어요.'));if(firstAuth){firstAuth=false;resolveFirstAuth()}})
+    return appInitialization
    }
    const raw=localStorage.getItem('fridge-rescue-user')
    this.ready=true
    if(raw){this.user=JSON.parse(raw);await this.refreshMemberships()}
    else this.membershipStatus='none'
+   resolveFirstAuth()
+   return appInitialization
   },
   stopFridgeWatchers(){
    for(const key of ['unsubscribe','rescueUnsubscribe','ownerRequestsUnsubscribe'])if(this[key]){this[key]();this[key]=null}
