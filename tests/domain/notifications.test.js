@@ -42,4 +42,16 @@ describe('문서 상태 기반 알림', () => {
     store.captureUnexpectedError()
     expect(store.fatalError).toBe(true)
   })
+
+  it('저장 실패 알림의 재시도 동작을 한 번만 실행한다', async () => {
+    vi.useFakeTimers()
+    const store = useAppStore(), retry = vi.fn().mockResolvedValue(true)
+    store.notifyWithRetry('저장에 실패했어요.', retry)
+    expect(store.retryAvailable).toBe(true)
+    await store.retryLast()
+    expect(retry).toHaveBeenCalledTimes(1)
+    expect(store.retryAvailable).toBe(false)
+    vi.runOnlyPendingTimers()
+    vi.useRealTimers()
+  })
 })

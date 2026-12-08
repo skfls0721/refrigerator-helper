@@ -34,7 +34,7 @@ watch(()=>[store.ready,store.user?.uid,store.membershipStatus,store.selectedFrid
     <RouterView/>
     <NotificationCenter v-if="store.notificationsOpen" :notifications="store.notifications" @close="store.notificationsOpen=false" @open="openNotification"/>
     <div v-if="!online" class="offline-banner" role="status">인터넷 연결이 끊겼어요. 연결을 확인한 뒤 다시 시도해 주세요.<button @click="retry">다시 불러오기</button></div>
-    <div v-if="store.toast" class="toast">{{store.toast}} <button v-if="store.toast.includes('처리했어요')" class="toast-undo" @click="store.undoLast">되돌리기</button></div>
+    <div v-if="store.toast" class="toast">{{store.toast}} <button v-if="store.retryAvailable" class="toast-retry" @click="store.retryLast">다시 시도</button><button v-if="store.toast.includes('처리했어요')" class="toast-undo" @click="store.undoLast">되돌리기</button></div>
     <div v-if="!store.firebaseConnected" class="demo-ribbon">◉ 데모 모드 · 데이터는 이 브라우저에 저장돼요</div>
   </template>
 </template>
