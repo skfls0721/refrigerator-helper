@@ -22,7 +22,7 @@ const sample=user=>[
 ]
 
 export const useAppStore=defineStore('app',{
- state:()=>({user:null,ready:false,items:[],shopping:[],requests:[],activities:[],fridge:null,membership:null,memberships:[],selectedFridgeId:null,membershipStatus:'loading',myJoinRequests:[],joinRequests:[],members:[],activeNav:'overview',toast:'',inviteCode:'',notificationsOpen:false,unsubscribe:null,rescueUnsubscribe:null,membershipUnsubscribe:null,joinRequestUnsubscribe:null,ownerRequestsUnsubscribe:null,eventUnsubscribe:null}),
+ state:()=>({user:null,ready:false,fatalError:false,items:[],shopping:[],requests:[],activities:[],fridge:null,membership:null,memberships:[],selectedFridgeId:null,membershipStatus:'loading',myJoinRequests:[],joinRequests:[],members:[],activeNav:'overview',toast:'',inviteCode:'',notificationsOpen:false,unsubscribe:null,rescueUnsubscribe:null,membershipUnsubscribe:null,joinRequestUnsubscribe:null,ownerRequestsUnsubscribe:null,eventUnsubscribe:null}),
  getters:{
   activeItems:s=>s.items.filter(i=>['보관','임박','만료'].includes(i.status)),
   pendingRequests:s=>s.requests.filter(r=>r.status==='pending'),
@@ -81,6 +81,8 @@ export const useAppStore=defineStore('app',{
   resetAccountState(){
    this.membership=null;this.memberships=[];this.selectedFridgeId=null;this.fridge=null;this.membershipStatus='none'
    this.myJoinRequests=[];this.joinRequests=[];this.members=[];this.items=[];this.shopping=[];this.requests=[];this.activities=[];this.inviteCode=''
+   this.notificationsOpen=false
+   try{localStorage.removeItem(selectedFridgeKey)}catch{}
   },
   async refreshMemberships(){
    const [memberships,requests]=await Promise.all([fridgeRepo.findMemberships(this.user.uid),fridgeRepo.findJoinRequests(this.user.uid)])
@@ -218,7 +220,7 @@ export const useAppStore=defineStore('app',{
   async addItem(input){const item=await fridgeService.add(input,this.user,this.fridge.id);this.items=[item,...this.items.filter(row=>row.id!==item.id)];this.activity('item-added',item);return item},
   async closeItem(item,status){const working={...item};await invoker.execute(new ItemStatusCommand(working,status,updated=>fridgeService.update(updated,this.fridge.id)));await this.load();this.activity(status,item)},
   async undoLast(){try{await invoker.undo();await this.load();this.notify('마지막 상태 변경을 되돌렸어요.')}catch(error){this.notify(this.errorMessage(error,'되돌리기에 실패했어요.'))}},
-  async updateItem(item){await fridgeService.update(item,this.fridge.id);await this.load()},
+  async updateItem(item){await fridgeService.update(item,this.fridge.id);await this.load();this.activity('수정',item)},
   activity(type,item){
    const fid=this.fridge?.id;if(!fid)return
    const entry={id:crypto.randomUUID(),type,itemName:item.name,actor:this.user?.displayName||'나',at:Date.now()};this.activities.unshift(entry);this.activities=this.activities.slice(0,30)
@@ -249,5 +251,6 @@ export const useAppStore=defineStore('app',{
    return error?.message||fallback
   },
   notify(text){this.toast=text;setTimeout(()=>{this.toast=''},3200)},
+  captureUnexpectedError(){this.fatalError=true},
  },
 })

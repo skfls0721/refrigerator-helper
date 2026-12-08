@@ -31,4 +31,15 @@ describe('문서 상태 기반 알림', () => {
     expect(store.notifications[0].target).toBe('/fridge/f1/rescue')
     expect(store.notifications[4].target).toBe('/fridges')
   })
+
+  it('계정 상태를 초기화하면 이전 냉장고 선택을 지우고 예기치 못한 오류를 복구 화면에 알린다', () => {
+    const store = useAppStore()
+    localStorage.setItem('fridge-rescue-last-fridge', 'previous-account-fridge')
+    store.notificationsOpen = true
+    store.resetAccountState()
+    expect(localStorage.getItem('fridge-rescue-last-fridge')).toBeNull()
+    expect(store.notificationsOpen).toBe(false)
+    store.captureUnexpectedError()
+    expect(store.fatalError).toBe(true)
+  })
 })

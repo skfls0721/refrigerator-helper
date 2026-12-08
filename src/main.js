@@ -9,5 +9,6 @@ app.use(pinia)
 const store=useAppStore(pinia)
 window.__appStore=store
 window.__authReady=store.init()
+app.config.errorHandler=()=>store.captureUnexpectedError()
 app.use(router)
 app.mount('#app')
