@@ -64,6 +64,16 @@ export function wasteRate({ discarded=0, consumed=0, rescued=0, shared=0 }={}) {
   const total=discarded+consumed+rescued+shared
   return total ? Math.round(discarded/total*100) : 0
 }
+export function wasteFreeStreak(items=[],today=new Date()) {
+  const dayKey=value=>{const date=new Date(value?.toDate?.()??value??0);return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
+  const dayNumber=key=>{const [year,month,day]=key.split('-').map(Number);return Math.floor(Date.UTC(year,month-1,day)/86400000)}
+  const created=items.map(item=>item.createdAt).filter(Boolean).map(dayKey)
+  if(!created.length)return 0
+  const discards=items.filter(item=>item.status==='폐기'&&item.closedAt).map(item=>dayKey(item.closedAt))
+  const lastDiscard=discards.sort((a,b)=>dayNumber(b)-dayNumber(a))[0]
+  const current=dayKey(today)
+  return lastDiscard?Math.max(0,dayNumber(current)-dayNumber(lastDiscard)):Math.max(0,dayNumber(current)-Math.min(...created.map(dayNumber))+1)
+}
 export function expiryLabel(item, today=new Date()) {
   const end=new Date(`${item.expiryDate}T00:00:00`); const now=new Date(today); now.setHours(0,0,0,0)
   const days=Math.ceil((end-now)/86400000)

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { ItemBuilder, ItemFactory, ItemState, ExpiryPolicyFactory, SortStrategy, ValidationChain, FridgeEventBus, rescuedScore, wasteRate, expiryLabel } from '../../src/domain/item'
+import { ItemBuilder, ItemFactory, ItemState, ExpiryPolicyFactory, SortStrategy, ValidationChain, FridgeEventBus, rescuedScore, wasteRate, wasteFreeStreak, expiryLabel } from '../../src/domain/item'
 import { CommandInvoker, ItemStatusCommand } from '../../src/domain/commands'
 import { FridgeService } from '../../src/services/FridgeService'
 import { decorateItemCard } from '../../src/domain/itemDecorators'
@@ -8,7 +8,7 @@ import { CachedPostRepository } from '../../src/repositories/PostRepository'
 import { normalizeInviteCode, validateFridgeName } from '../../src/domain/fridge'
 import { chooseJoinRequest, chooseMembership, selectMembership } from '../../src/domain/membership'
 import recipes from '../../src/data/recipes.json'
-import { authErrorMessage } from '../../src/domain/authErrors'
+import { authErrorMessage, credentialValidationError } from '../../src/domain/authErrors'
 import { CommunityService } from '../../src/services/CommunityService'
 import { ItemAdapter } from '../../src/adapters/ItemAdapter'
 import { PostAdapter } from '../../src/adapters/PostAdapter'
@@ -27,6 +27,7 @@ describe('냉장고 구조대 도메인 패턴',()=>{
  it('Chain은 첫 입력 오류에서 중단한다',()=>{expect(new ValidationChain().validate({...good,name:'',qty:0})).toEqual(['품목 이름을 입력해 주세요.'])})
  it('Facade는 품목 생성을 저장소에 연결한다',async()=>{const repo={save:vi.fn(async x=>x)};const svc=new FridgeService(repo);const result=await svc.add(good,{uid:'u1',displayName:'민지'},'f');expect(result.ownerId).toBe('u1');expect(repo.save).toHaveBeenCalled()})
  it('구조 점수와 낭비율 계산을 처리한다',()=>{expect(rescuedScore(2)).toBe(20);expect(wasteRate({discarded:1,consumed:2,rescued:1})).toBe(25);expect(wasteRate()).toBe(0)})
+ it('폐기 없는 연속 기록은 가장 최근 폐기 날짜와 기록 시작일 기준으로 계산한다',()=>{const today=new Date(2026,11,8,12);expect(wasteFreeStreak([{createdAt:new Date(2026,11,4,12),status:'소비'}],today)).toBe(5);expect(wasteFreeStreak([{createdAt:new Date(2026,11,1,12),status:'폐기',closedAt:new Date(2026,11,8,12)}],today)).toBe(0);expect(wasteFreeStreak([{createdAt:new Date(2026,11,1,12),status:'폐기',closedAt:new Date(2026,11,5,12)}],today)).toBe(3);expect(wasteFreeStreak([],today)).toBe(0)})
  it('보관방식별 임박 기준을 적용한다',()=>{expect(ExpiryPolicyFactory.forStorage('냉동').days).toBe(14);expect(ExpiryPolicyFactory.forStorage('실온').days).toBe(7)})
  it('Decorator는 임박·내 음식·진행 중 구조 요청 배지를 조합한다',()=>{expect(decorateItemCard({...good,status:'임박'},{isOwn:true,rescuePending:true}).badges).toEqual(['임박','내 음식','구조 요청 중'])})
  it('광장 Builder는 태그를 정리하고 제목 길이를 검증한다',()=>{expect(new PostBuilder().set('title','대파 요리').set('body','간단한 한 끼').set('ingredients',[' 대파 ','대파']).build().ingredients).toEqual(['대파']);expect(()=>new PostBuilder().set('title','x'.repeat(51)).build()).toThrow('50자 이하')})
@@ -36,6 +37,6 @@ describe('냉장고 구조대 도메인 패턴',()=>{
  it('여러 냉장고에서 선택한 소속만 열고, 기억한 냉장고는 본인 소속일 때만 복원한다',()=>{const rows=[{fid:'old',joinedAt:1},{fid:'new',joinedAt:2}];expect(selectMembership(rows,{requestedFid:'old'}).fid).toBe('old');expect(selectMembership(rows,{requestedFid:'outside'})).toBeNull();expect(selectMembership(rows,{lastFid:'new'}).fid).toBe('new');expect(selectMembership(rows,{lastFid:'outside'})).toBeNull();expect(selectMembership([rows[0]]).fid).toBe('old');expect(chooseMembership(rows)).toBeNull();expect(chooseMembership(rows,'new').fid).toBe('new');expect(chooseJoinRequest([{fid:'rejected',status:'rejected',requestedAt:9},{fid:'pending',status:'pending',requestedAt:1}]).fid).toBe('pending')})
  it('정적 요리 추천은 10개 이상이며 재료 목록을 갖는다',()=>{expect(recipes.length).toBeGreaterThanOrEqual(10);expect(recipes.every(recipe=>recipe.match.length>0)).toBe(true)})
  it('냉장·냉동·실온의 임박 판정 경계일을 지킨다',()=>{const today=new Date(2026,11,8);expect(expiryLabel({storage:'냉장',expiryDate:'2026-12-11'},today).status).toBe('임박');expect(expiryLabel({storage:'냉장',expiryDate:'2026-12-12'},today).status).toBe('보관');expect(expiryLabel({storage:'냉동',expiryDate:'2026-12-22'},today).status).toBe('임박');expect(expiryLabel({storage:'냉동',expiryDate:'2026-12-23'},today).status).toBe('보관');expect(expiryLabel({storage:'실온',expiryDate:'2026-12-15'},today).status).toBe('임박');expect(expiryLabel({storage:'실온',expiryDate:'2026-12-16'},today).status).toBe('보관')})
- it('Firebase 로그인 오류를 사용자용 한국어 안내로 바꾼다',()=>{expect(authErrorMessage({code:'auth/invalid-credential'})).toContain('이메일 또는 비밀번호');expect(authErrorMessage({code:'auth/network-request-failed'})).toContain('네트워크');expect(authErrorMessage({code:'auth/unexpected',message:'기타 오류'})).toBe('기타 오류')})
+ it('가입·로그인 입력 오류와 Firebase 로그인 오류를 한국어로 안내한다',()=>{expect(credentialValidationError({email:'',password:''})).toContain('이메일을 입력');expect(credentialValidationError({email:'bad',password:'123456'})).toContain('이메일 형식');expect(credentialValidationError({email:'a@b.com',password:''})).toContain('비밀번호를 입력');expect(credentialValidationError({email:'a@b.com',password:'123'})).toContain('6자');expect(credentialValidationError({email:'a@b.com',password:'123456',register:true})).toContain('이름');expect(authErrorMessage({code:'auth/invalid-credential'})).toContain('이메일 또는 비밀번호');expect(authErrorMessage({code:'auth/network-request-failed'})).toContain('네트워크');expect(authErrorMessage({code:'auth/unexpected',message:'기타 오류'})).toBe('기타 오류')})
  it('광장 글과 댓글 삭제는 작성자 또는 해당 글 작성자에게만 허용한다',async()=>{const repository={get:vi.fn().mockResolvedValue({id:'p1',authorId:'owner'}),comments:vi.fn().mockResolvedValue([{id:'c1',authorId:'commenter'}]),remove:vi.fn(),removeComment:vi.fn()};const service=new CommunityService(repository);await expect(service.remove('p1',{uid:'other'})).rejects.toThrow('작성자만');await service.remove('p1',{uid:'owner'});await expect(service.removeComment('p1','c1',{uid:'other'})).rejects.toThrow('댓글 작성자');await service.removeComment('p1','c1',{uid:'owner'});await service.removeComment('p1','c1',{uid:'commenter'});expect(repository.remove).toHaveBeenCalledTimes(1);expect(repository.removeComment).toHaveBeenCalledTimes(2)})
 })
