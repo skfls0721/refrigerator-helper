@@ -143,6 +143,14 @@ export class FridgeRepository {
     const snap=await getDocs(collection(db,'fridges',fridgeId,'members'))
     return snap.docs.map(d=>({uid:d.id,...d.data(),name:d.data().displayName}))
   }
+  async updateMemberDisplayNames(uid,displayName) {
+    if(!firebaseEnabled)return
+    const snap=await getDocs(query(collectionGroup(db,'members'),where('uid','==',uid)))
+    if(snap.empty)return
+    const batch=writeBatch(db)
+    snap.docs.forEach(member=>batch.update(member.ref,{displayName}))
+    await batch.commit()
+  }
   watchMembers(fridgeId,onMembers,onError) {
     if(!firebaseEnabled)return()=>{}
     return onSnapshot(collection(db,'fridges',fridgeId,'members'),snap=>onMembers(snap.docs.map(d=>({uid:d.id,...d.data(),name:d.data().displayName}))),onError)

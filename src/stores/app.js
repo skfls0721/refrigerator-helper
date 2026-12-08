@@ -159,7 +159,7 @@ export const useAppStore=defineStore('app',{
    const displayName=String(value||'').trim()
    if(!displayName||displayName.length>30)throw new Error('표시 이름은 1~30자로 입력해 주세요.')
    try{
-    if(firebaseEnabled){await authRepository.updateDisplayName(this.user,displayName)}
+    if(firebaseEnabled){await fridgeRepo.updateMemberDisplayNames(this.user.uid,displayName);await authRepository.updateDisplayName(this.user,displayName)}
     else{this.user={...this.user,displayName};localStorage.setItem('fridge-rescue-user',JSON.stringify(this.user));localStorage.setItem('fridge-rescue-user-name',displayName)}
     this.user={...this.user,displayName};this.notify('표시 이름을 변경했어요.')
    }catch(error){throw new Error(this.errorMessage(error,'표시 이름을 저장하지 못했어요.'))}

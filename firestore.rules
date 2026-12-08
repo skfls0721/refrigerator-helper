@@ -43,7 +43,8 @@ service cloud.firestore {
         allow create: if signedIn() && request.resource.data.uid == uid && (
           (uid == request.auth.uid && request.resource.data.role == 'owner' && getAfter(/databases/$(database)/documents/fridges/$(fid)).data.ownerId == request.auth.uid) || owner(fid)
         );
-        allow update: if owner(fid) && request.resource.data.uid == uid && request.resource.data.role == resource.data.role;
+        allow update: if (owner(fid) && request.resource.data.uid == uid && request.resource.data.role == resource.data.role) ||
+          (signedIn() && request.auth.uid == uid && request.resource.data.uid == uid && request.resource.data.role == resource.data.role && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']) && request.resource.data.displayName is string && request.resource.data.displayName.size() > 0 && request.resource.data.displayName.size() <= 30);
         allow delete: if owner(fid) && uid != request.auth.uid || (signedIn() && uid == request.auth.uid && resource.data.role == 'member');
       }
       match /joinRequests/{uid} {
