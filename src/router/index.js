@@ -13,7 +13,7 @@ const router=createRouter({history:createWebHashHistory(),routes:[
  {path:'/community/new',component:CommunityView,meta:{public:true}},
  {path:'/community/:id',component:CommunityView,meta:{public:true}},
  {path:'/',redirect:'/fridges'},
- {path:'/:pathMatch(.*)*',component:NotFoundView},
+ {path:'/:pathMatch(.*)*',component:NotFoundView,meta:{public:true}},
 ]})
 
 router.beforeEach(async to=>{
