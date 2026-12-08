@@ -143,6 +143,10 @@ export class FridgeRepository {
     const snap=await getDocs(collection(db,'fridges',fridgeId,'members'))
     return snap.docs.map(d=>({uid:d.id,...d.data(),name:d.data().displayName}))
   }
+  watchMembers(fridgeId,onMembers,onError) {
+    if(!firebaseEnabled)return()=>{}
+    return onSnapshot(collection(db,'fridges',fridgeId,'members'),snap=>onMembers(snap.docs.map(d=>({uid:d.id,...d.data(),name:d.data().displayName}))),onError)
+  }
   async activityList(fridgeId) {
     if(!firebaseEnabled)return localRead(localKey('activities',fridgeId),[])
     const snap=await getDocs(collection(db,'fridges',fridgeId,'activity'))
