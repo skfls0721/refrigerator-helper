@@ -99,8 +99,8 @@ export class FridgeRepository {
     const invite=inviteSnap.data(), requestRef=doc(db,'fridges',invite.fridgeId,'joinRequests',user.uid)
     const existing=await getDoc(requestRef)
     if(existing.exists()&&existing.data().status==='pending') throw new Error('이미 가입 신청을 보냈어요.')
-    const member=await getDoc(doc(db,'fridges',invite.fridgeId,'members',user.uid))
-    if(member.exists()) throw new Error('이미 이 냉장고의 구성원이에요.')
+    // A prospective member cannot read their members/{uid} document before
+    // approval. Let the joinRequests create rule reject existing members.
     const request={uid:user.uid,displayName:user.displayName||'사용자',code:normalized,fridgeName:invite.fridgeName,status:'pending',requestedAt:serverTimestamp()}
     await setDoc(requestRef,request)
     return {fid:invite.fridgeId,fridgeName:invite.fridgeName,...request,requestedAt:Date.now()}
