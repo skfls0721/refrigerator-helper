@@ -26,12 +26,12 @@ watch(()=>[store.ready,store.user?.uid,store.membershipStatus,store.selectedFrid
 </script>
 <template>
   <main v-if="firebaseConfigurationError" class="unexpected-error" role="alert">
-    <span class="brand-mark">🧊</span><span class="eyebrow">FIREBASE CONFIGURATION</span>
+    <span class="brand-mark">🧊</span><span class="eyebrow">Firebase 설정</span>
     <h1>Firebase 설정이 없습니다.</h1>
     <p>배포 환경의 Firebase 설정을 확인한 뒤 다시 빌드해 주세요.</p>
   </main>
   <main v-else-if="store.fatalError" class="unexpected-error" role="alert">
-    <span class="brand-mark">🧊</span><span class="eyebrow">RECOVERY</span>
+    <span class="brand-mark">🧊</span><span class="eyebrow">복구 안내</span>
     <h1>화면을 표시하는 중 문제가 생겼어요.</h1>
     <p>저장된 데이터에는 영향을 주지 않았어요. 다시 불러오거나 냉털 광장으로 이동해 주세요.</p>
     <div><button class="button primary" @click="retry">다시 불러오기</button><button class="button ghost" @click="store.fatalError=false;router.push('/community')">냉털 광장 열기</button></div>

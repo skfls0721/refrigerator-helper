@@ -5,7 +5,7 @@ const emit = defineEmits(['close', 'open'])
 
 <template>
   <section class="notification-center" role="dialog" aria-label="알림 센터" aria-live="polite">
-    <header><div><span class="eyebrow">YOUR UPDATES</span><h2>알림</h2></div><button type="button" aria-label="알림 닫기" @click="emit('close')">×</button></header>
+    <header><div><span class="eyebrow">새 소식</span><h2>알림</h2></div><button type="button" aria-label="알림 닫기" @click="emit('close')">×</button></header>
     <div v-if="!notifications.length" class="notification-empty">새로운 알림이 없어요.</div>
     <button v-for="notification in notifications" :key="notification.id" type="button" class="notification-entry" @click="emit('open', notification.target)">
       <span class="notification-dot" aria-hidden="true"></span>

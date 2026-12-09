@@ -175,9 +175,12 @@ export const useAppStore=defineStore('app',{
    this.ready=true;await this.refreshMemberships()
   },
   async logout(){
-   this.stopWatchers()
-   if(firebaseEnabled)await authRepository.logout()
-   else{localStorage.removeItem('fridge-rescue-user');this.user=null;this.resetAccountState()}
+   try{
+    if(firebaseEnabled)await authRepository.logout()
+    else localStorage.removeItem('fridge-rescue-user')
+    this.stopWatchers();this.user=null;this.resetAccountState();this.ready=true
+    return true
+   }catch(error){this.notify(this.errorMessage(error,'로그아웃하지 못했어요.'));return false}
   },
   async updateDisplayName(value){
    const displayName=String(value||'').trim()
@@ -200,14 +203,14 @@ export const useAppStore=defineStore('app',{
    finally{if(this.selectedFridgeId===fid)this.fridgeLoading=false}
   },
   async createFridge(name){
-   if(!this.user)return this.notify('로그인해 주세요.')
-   try{const membership=await fridgeRepo.createFridge(this.user,name);this.memberships=[...this.memberships,membership];await this.selectFridge(membership.fid);this.notify('냉장고를 만들었어요!')}
-   catch(error){this.notify(this.errorMessage(error,'냉장고를 만들지 못했어요.'))}
+   if(!this.user){this.notify('로그인해 주세요.');return false}
+   try{const membership=await fridgeRepo.createFridge(this.user,name);this.memberships=[...this.memberships,membership];await this.selectFridge(membership.fid);this.notify('냉장고를 만들었어요!');return true}
+   catch(error){this.notify(this.errorMessage(error,'냉장고를 만들지 못했어요.'));return false}
   },
   async applyInviteCode(code){
-   if(!this.user)return this.notify('로그인해 주세요.')
-   try{const request=await fridgeRepo.submitJoinRequest(this.user,code);this.myJoinRequests=[request,...this.myJoinRequests.filter(row=>row.fid!==request.fid)];if(!this.membership)this.membershipStatus='pending';this.notify('가입 신청을 보냈어요. 주인의 승인을 기다려 주세요.')}
-   catch(error){this.notify(this.errorMessage(error,'가입 신청을 보내지 못했어요.'))}
+   if(!this.user){this.notify('로그인해 주세요.');return false}
+   try{const request=await fridgeRepo.submitJoinRequest(this.user,code);this.myJoinRequests=[request,...this.myJoinRequests.filter(row=>row.fid!==request.fid)];if(!this.membership)this.membershipStatus='pending';this.notify('가입 신청을 보냈어요. 주인의 승인을 기다려 주세요.');return true}
+   catch(error){this.notify(this.errorMessage(error,'가입 신청을 보내지 못했어요.'));return false}
   },
   async cancelJoinRequest(request=this.myJoinRequests.find(row=>row.status==='pending')){
    if(!request)return

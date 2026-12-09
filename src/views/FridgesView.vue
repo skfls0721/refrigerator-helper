@@ -28,8 +28,8 @@ async function openFridge(membership){
  try{await store.selectFridge(membership.fid);await router.push(`/fridge/${membership.fid}/overview`)}
  catch(error){store.notify(store.errorMessage(error,'이 냉장고를 열 수 없어요.'))}
 }
-async function createFridge(){if(busy.value)return;busy.value=true;await store.createFridge(name.value);busy.value=false;if(store.fridge)await router.push(`/fridge/${store.fridge.id}/overview`)}
-async function applyCode(){if(busy.value)return;busy.value=true;await store.applyInviteCode(code.value);code.value='';busy.value=false}
+async function createFridge(){if(busy.value)return;busy.value=true;try{const created=await store.createFridge(name.value);if(created&&store.fridge)await router.push(`/fridge/${store.fridge.id}/overview`)}finally{busy.value=false}}
+async function applyCode(){if(busy.value)return;busy.value=true;try{const submitted=await store.applyInviteCode(code.value);if(submitted)code.value=''}finally{busy.value=false}}
 </script>
 
 <template>
@@ -47,16 +47,16 @@ async function applyCode(){if(busy.value)return;busy.value=true;await store.appl
 
     <div class="fridges-content">
       <section v-if="!store.ready||store.membershipStatus==='loading'" class="panel fridge-loading">
-        <span class="eyebrow">YOUR SPACES</span><h1>냉장고를 확인하고 있어요</h1><p>잠시만 기다려 주세요.</p>
+        <span class="eyebrow">함께하는 공간</span><h1>냉장고를 확인하고 있어요</h1><p>잠시만 기다려 주세요.</p>
       </section>
       <section v-else-if="store.membershipStatus==='error'" class="panel fridge-loading" role="alert">
-        <span class="eyebrow">YOUR SPACES</span><h1>냉장고 목록을 불러오지 못했어요</h1><p>{{store.membershipError}}</p>
+        <span class="eyebrow">함께하는 공간</span><h1>냉장고 목록을 불러오지 못했어요</h1><p>{{store.membershipError}}</p>
         <button class="button primary" @click="store.retryMemberships">다시 불러오기</button>
       </section>
 
       <template v-else>
         <section class="fridges-title">
-          <div><span class="eyebrow">YOUR REFRIGERATORS · {{store.memberships.length}}</span><h1>함께할 <em>냉장고</em>를 선택해요</h1><p>냉장고마다 재료와 기록은 따로 관리돼요.</p></div>
+          <div><span class="eyebrow">내 냉장고 {{store.memberships.length}}곳</span><h1>함께할 <em>냉장고</em>를 선택해요</h1><p>냉장고마다 재료와 기록은 따로 관리돼요.</p></div>
           <button v-if="store.memberships.length" class="button ghost" @click="router.push('/community')">냉털 광장 둘러보기</button>
         </section>
 
@@ -67,7 +67,7 @@ async function applyCode(){if(busy.value)return;busy.value=true;await store.appl
         </section>
 
         <section v-if="store.myJoinRequests.length" class="panel join-status-panel">
-          <div class="section-heading"><div><span class="eyebrow">JOIN APPLICATIONS</span><h2>가입 신청 현황</h2></div></div>
+          <div class="section-heading"><div><span class="eyebrow">가입 신청</span><h2>가입 신청 현황</h2></div></div>
           <div v-for="request in store.myJoinRequests" :key="request.fid" class="request-row">
             <span class="request-emoji">{{request.status==='pending'?'✉️':request.status==='rejected'?'🌿':'✓'}}</span>
             <div><b>{{request.fridgeName||'초대받은 냉장고'}}</b><small>{{request.status==='pending'?'승인 대기 중':request.status==='rejected'?'신청이 거절됐어요':'처리됨'}}</small></div>

@@ -49,3 +49,20 @@
 .fridges-page .fridge-action-card .onboarding-form .invite-code-input{text-align:center;text-transform:uppercase}
 .fridges-header-actions .app-login{height:36px;min-width:84px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 @media(max-width:650px){.fridges-page .fridge-action-card .onboarding-form .fridge-entry-input{height:52px;min-height:52px;font-size:16px}.fridges-header-actions .app-login{height:34px;min-width:72px;padding:0 10px}}
+
+/* Consistent keyboard focus and an actionable recipe detail view. */
+:where(a,button,input,select,textarea):focus-visible{outline:3px solid #84a98a;outline-offset:3px}
+.recipe-dialog-backdrop{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px;background:#17231dcc;backdrop-filter:blur(4px)}
+.recipe-dialog{width:min(560px,100%);max-height:min(720px,calc(100vh - 40px));overflow:auto;padding:28px;border:1px solid #e7ece4;border-radius:20px;background:#fff;color:var(--ink);box-shadow:0 24px 80px #17231d55}
+.recipe-dialog-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.recipe-dialog-heading h2{margin:8px 0 0;font-size:22px;letter-spacing:-.6px}
+.recipe-dialog-close{width:36px;height:36px;flex:none;border:1px solid var(--line);border-radius:50%;background:#f7f8f4;color:#5b6d5e;font-size:24px;line-height:1}
+.recipe-dialog h3{margin:20px 0 10px;font-size:13px}
+.recipe-dialog-ingredients{display:flex;flex-wrap:wrap;gap:8px}
+.recipe-dialog-ingredients span{padding:7px 11px;border:1px solid #e8ece6;border-radius:999px;background:#f7f8f4;color:#7e8a80;font-size:11px}
+.recipe-dialog-ingredients span.owned{border-color:#d7e8d7;background:#edf5eb;color:#477353;font-weight:700}
+.recipe-dialog ol{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.recipe-dialog ol li{display:flex;align-items:flex-start;gap:11px;color:#58665b;font-size:12px;line-height:1.7}
+.recipe-dialog ol li b{display:grid;width:23px;height:23px;flex:none;place-items:center;border-radius:50%;background:#edf5eb;color:#477353;font-size:11px}
+.recipe-dialog-done{display:block;min-width:110px;margin:22px 0 0 auto}
+@media(max-width:650px){.recipe-dialog{padding:21px;border-radius:17px}.recipe-dialog-heading h2{font-size:19px}}

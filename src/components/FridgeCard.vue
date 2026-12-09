@@ -7,7 +7,7 @@ defineEmits(['select'])
   <article class="panel fridge-choice-card">
     <div class="fridge-choice-icon">⌂</div>
     <div class="fridge-choice-main">
-      <span class="eyebrow">{{membership.role==='owner'?'OWNER':'MEMBER'}}</span>
+      <span class="eyebrow">{{membership.role==='owner'?'주인':'대원'}}</span>
       <h2>{{membership.fridgeName||'함께하는 냉장고'}}</h2>
       <div class="fridge-choice-meta">
         <span>{{membership.role==='owner'?'주인':'구성원'}}</span>
