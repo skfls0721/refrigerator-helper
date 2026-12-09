@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, setDoc, deleteDoc, onSnapshot, query, orderBy } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteField, deleteDoc, onSnapshot, query, orderBy } from 'firebase/firestore'
 import { db, firebaseEnabled } from '../firebase'
 import { ItemAdapter } from '../adapters/ItemAdapter'
 export class ItemRepository {
@@ -9,7 +9,15 @@ export class ItemRepository {
     return JSON.parse(this.storage.getItem(this.keyFor(fridgeId))||'[]')
   }
   async save(item,fridgeId='demo') {
-    if (firebaseEnabled) { await setDoc(doc(db,'fridges',fridgeId,'items',item.id),ItemAdapter.toDocument(item)); return item }
+    if (firebaseEnabled) {
+      const ref=doc(db,'fridges',fridgeId,'items',item.id),data=ItemAdapter.toDocument(item),existing=await getDoc(ref)
+      if(!existing.exists()){await setDoc(ref,data);return item}
+      const patch=Object.fromEntries(['name','qty','expiryDate','memo','status'].filter(key=>Object.hasOwn(data,key)).map(key=>[key,data[key]]))
+      if(Object.hasOwn(data,'closedAt'))patch.closedAt=data.closedAt
+      else if(existing.data().closedAt!==undefined)patch.closedAt=deleteField()
+      await updateDoc(ref,patch)
+      return item
+    }
     const items=await this.list(fridgeId); const i=items.findIndex(x=>x.id===item.id); if(i<0) items.unshift(item); else items[i]=item; this.storage.setItem(this.keyFor(fridgeId),JSON.stringify(items)); return item
   }
   async remove(id,fridgeId='demo') {
