@@ -12,6 +12,15 @@ const config = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 }
 export const firebaseEnabled = Object.values(config).every(Boolean)
+export function shouldUseDemoMode({configured,development,allowDemo}) {
+  return !configured && (development || allowDemo)
+}
+export const demoEnabled = shouldUseDemoMode({
+  configured:firebaseEnabled,
+  development:import.meta.env.DEV,
+  allowDemo:import.meta.env.VITE_ALLOW_DEMO === 'true',
+})
+export const firebaseConfigurationError = !firebaseEnabled && !demoEnabled
 export const app = firebaseEnabled ? (getApps()[0] || initializeApp(config)) : null
 export const auth = app ? getAuth(app) : null
 export const db = app ? getFirestore(app) : null

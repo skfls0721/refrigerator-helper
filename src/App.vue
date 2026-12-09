@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAppStore } from './stores/app'
 import { useRouter } from 'vue-router'
 import NotificationCenter from './components/NotificationCenter.vue'
+import { demoEnabled, firebaseConfigurationError } from './firebase'
 const store=useAppStore(), router=useRouter(), online=ref(navigator.onLine)
 const setOnline=()=>{online.value=navigator.onLine}
 function retry(){window.location.reload()}
@@ -24,7 +25,12 @@ watch(()=>store.user,user=>{window.__authUser=user;if(user&&router.currentRoute.
 watch(()=>[store.ready,store.user?.uid,store.membershipStatus,store.selectedFridgeId,store.memberships.length],syncFridgeRoute)
 </script>
 <template>
-  <main v-if="store.fatalError" class="unexpected-error" role="alert">
+  <main v-if="firebaseConfigurationError" class="unexpected-error" role="alert">
+    <span class="brand-mark">🧊</span><span class="eyebrow">FIREBASE CONFIGURATION</span>
+    <h1>Firebase 설정이 없습니다.</h1>
+    <p>배포 환경의 Firebase 설정을 확인한 뒤 다시 빌드해 주세요.</p>
+  </main>
+  <main v-else-if="store.fatalError" class="unexpected-error" role="alert">
     <span class="brand-mark">🧊</span><span class="eyebrow">RECOVERY</span>
     <h1>화면을 표시하는 중 문제가 생겼어요.</h1>
     <p>저장된 데이터에는 영향을 주지 않았어요. 다시 불러오거나 냉털 광장으로 이동해 주세요.</p>
@@ -35,6 +41,6 @@ watch(()=>[store.ready,store.user?.uid,store.membershipStatus,store.selectedFrid
     <NotificationCenter v-if="store.notificationsOpen" :notifications="store.notifications" @close="store.notificationsOpen=false" @open="openNotification"/>
     <div v-if="!online" class="offline-banner" role="status">인터넷 연결이 끊겼어요. 연결을 확인한 뒤 다시 시도해 주세요.<button @click="retry">다시 불러오기</button></div>
     <div v-if="store.toast" class="toast">{{store.toast}} <button v-if="store.retryAvailable" class="toast-retry" @click="store.retryLast">다시 시도</button><button v-if="store.toast.includes('처리했어요')" class="toast-undo" @click="store.undoLast">되돌리기</button></div>
-    <div v-if="!store.firebaseConnected" class="demo-ribbon">◉ 데모 모드 · 데이터는 이 브라우저에 저장돼요</div>
+    <div v-if="demoEnabled" class="demo-ribbon">◉ 데모 모드 · 데이터는 이 브라우저에 저장돼요</div>
   </template>
 </template>
