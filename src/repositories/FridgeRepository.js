@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore'
 import { db, firebaseEnabled } from '../firebase'
 import { normalizeInviteCode, validateFridgeName } from '../domain/fridge'
+import { createId, secureRandomBytes } from '../domain/id'
 
 const localRead = (key, fallback=[]) => JSON.parse(localStorage.getItem(key)||JSON.stringify(fallback))
 const localKey = (name,fid) => `fridge-rescue-${name}-${fid}`
@@ -51,7 +52,7 @@ export class FridgeRepository {
   }
   async createFridge(user,name) {
     name=validateFridgeName(name)
-    const id=crypto.randomUUID()
+    const id=createId()
     if (!firebaseEnabled) {
       const fridge={id,name}
       const fridges=localRead('fridge-rescue-demo-fridges',{})
@@ -74,7 +75,7 @@ export class FridgeRepository {
   }
   async createInviteCode(fridgeId,fridgeName,user) {
     const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-    const bytes=crypto.getRandomValues(new Uint8Array(6))
+    const bytes=secureRandomBytes(6)
     const code=[...bytes].map(b=>chars[b%chars.length]).join('')
     if(firebaseEnabled){const fridgeRef=doc(db,'fridges',fridgeId),fridge=await getDoc(fridgeRef),batch=writeBatch(db),oldCode=fridge.data()?.inviteCode;batch.set(doc(db,'inviteCodes',code),{fridgeId,fridgeName,createdBy:user.uid,createdAt:serverTimestamp()});batch.update(fridgeRef,{inviteCode:code});if(oldCode&&oldCode!==code)batch.delete(doc(db,'inviteCodes',oldCode));await batch.commit()}
     else{const oldCode=localStorage.getItem(`fridge-rescue-current-invite-${fridgeId}`);if(oldCode)localStorage.removeItem(`fridge-rescue-invite-${oldCode}`);localStorage.setItem(`fridge-rescue-invite-${code}`,JSON.stringify({fridgeId,fridgeName}));localStorage.setItem(`fridge-rescue-current-invite-${fridgeId}`,code)}
