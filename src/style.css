@@ -47,8 +47,8 @@
 .fridges-page .fridge-action-card .onboarding-form .fridge-entry-input::placeholder{color:#98a39a;opacity:1}
 .fridges-page .fridge-action-card .onboarding-form .fridge-entry-input:focus{border-color:#719b79;box-shadow:0 0 0 4px #e6f0e5}
 .fridges-page .fridge-action-card .onboarding-form .invite-code-input{text-align:center;text-transform:uppercase}
-.fridges-header-actions .app-login{height:36px;min-width:84px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-@media(max-width:650px){.fridges-page .fridge-action-card .onboarding-form .fridge-entry-input{height:52px;min-height:52px;font-size:16px}.fridges-header-actions .app-login{height:34px;min-width:72px;padding:0 10px}}
+.app-login{height:36px;min-width:84px;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;white-space:nowrap}
+@media(max-width:650px){.fridges-page .fridge-action-card .onboarding-form .fridge-entry-input{height:52px;min-height:52px;font-size:16px}.app-login{height:34px;min-width:72px;padding:0 10px}}
 
 /* Consistent keyboard focus and an actionable recipe detail view. */
 :where(a,button,input,select,textarea):focus-visible{outline:3px solid #84a98a;outline-offset:3px}

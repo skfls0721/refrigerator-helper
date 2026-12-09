@@ -1,0 +1,75 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import router from '../../src/router'
+import { useAppStore } from '../../src/stores/app'
+import FridgesView from '../../src/views/FridgesView.vue'
+import DashboardView from '../../src/views/DashboardView.vue'
+
+describe('냉장고·레시피 화면의 주요 버튼', () => {
+  let pinia
+  let store
+  let wrapper
+
+  beforeEach(async () => {
+    localStorage.clear()
+    pinia = createPinia()
+    setActivePinia(pinia)
+    store = useAppStore()
+    store.user = { uid: 'test-user', email: 'test@example.com', displayName: '테스트' }
+    store.ready = true
+    store.memberships = []
+    store.membershipStatus = 'none'
+    window.__appStore = store
+    window.__authReady = Promise.resolve()
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+    vi.restoreAllMocks()
+  })
+
+  it('냉장고 생성 실패 시 기존 공간으로 이동하지 않고, 초대 코드도 지우지 않는다', async () => {
+    store.fridge = { id: 'existing-fridge', name: '기존 냉장고' }
+    vi.spyOn(store, 'createFridge').mockResolvedValue(false)
+    vi.spyOn(store, 'applyInviteCode').mockResolvedValue(false)
+    await router.push('/fridges')
+    wrapper = mount(FridgesView, { global: { plugins: [pinia, router] } })
+
+    const forms = wrapper.findAll('.fridge-action-card form')
+    await forms[0].find('input').setValue('새 냉장고')
+    await forms[0].trigger('submit')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/fridges')
+
+    await forms[1].find('input').setValue('ABC123')
+    await forms[1].trigger('submit')
+    await flushPromises()
+    expect(forms[1].find('input').element.value).toBe('ABC123')
+  })
+
+  it('레시피 보기 버튼이 상세 내용을 열고 닫기 버튼으로 닫힌다', async () => {
+    const membership = { fid: 'demo-fridge', fridgeName: '테스트 냉장고', role: 'owner' }
+    store.memberships = [membership]
+    store.selectedFridgeId = membership.fid
+    store.membership = membership
+    store.membershipStatus = 'member'
+    store.fridge = { id: membership.fid, name: membership.fridgeName }
+    store.activeNav = 'recipes'
+    vi.spyOn(store, 'selectFridge').mockResolvedValue(true)
+    await router.push(`/fridge/${membership.fid}/recipes`)
+    wrapper = mount(DashboardView, {
+      global: { plugins: [pinia, router], stubs: { Sidebar: true, ItemCard: true, ItemForm: true } },
+    })
+    await flushPromises()
+
+    await wrapper.find('.recipe-info button').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(true)
+    expect(wrapper.find('.recipe-dialog ol li').exists()).toBe(true)
+    await wrapper.find('.recipe-dialog-close').trigger('click')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  })
+})
