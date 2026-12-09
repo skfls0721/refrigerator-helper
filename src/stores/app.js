@@ -94,7 +94,9 @@ export const useAppStore=defineStore('app',{
    this.membership=null;this.memberships=[];this.selectedFridgeId=null;this.fridge=null;this.membershipStatus='none';this.membershipError=''
    this.myJoinRequests=[];this.joinRequests=[];this.members=[];this.items=[];this.shopping=[];this.requests=[];this.activities=[];this.inviteCode=''
    this.notificationsOpen=false
-   this.fridgeLoading=false;this.retryAvailable=false;retryOperation=null
+   this.fridgeLoading=false;this.shoppingBusy=false;this.activeNav='overview';this.fatalError=false
+   this.toast='';this.retryAvailable=false;retryOperation=null
+   if(toastTimer){clearTimeout(toastTimer);toastTimer=null}
    try{localStorage.removeItem(selectedFridgeKey)}catch{}
   },
   async refreshMemberships(uid=this.user?.uid){
