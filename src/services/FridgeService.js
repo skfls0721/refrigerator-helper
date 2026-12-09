@@ -1,5 +1,5 @@
 import { ItemRepository } from '../repositories/ItemRepository'
-import { ItemFactory, SortStrategy, expiryLabel, ItemState } from '../domain/item'
+import { ItemFactory, ItemSorter, SortStrategy, expiryLabel, ItemState } from '../domain/item'
 import { fridgeEvents } from '../domain/events'
 export class FridgeService {
   constructor(repository=new ItemRepository()) { this.repository=repository }
@@ -15,6 +15,6 @@ export class FridgeService {
   async close(item,status,fridgeId) {
     const next={...item,status,closedAt:Date.now()}; await this.repository.save(next,fridgeId); fridgeEvents.publish({type:'item-closed',item:next}); return next
   }
-  async sorted(items,by='expiry') { return [...items].sort(SortStrategy[by]||SortStrategy.expiry).map(item=>({...item,...expiryLabel(item)})) }
+  async sorted(items,by='expiry') { return new ItemSorter(SortStrategy[by]||SortStrategy.expiry).sort(items).map(item=>({...item,...expiryLabel(item)})) }
 }
 export const fridgeService = new FridgeService()

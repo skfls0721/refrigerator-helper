@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { firebaseEnabled } from '../firebase'
+import { demoEnabled, firebaseEnabled } from '../firebase'
 import { authRepository } from '../repositories/AuthRepository'
 import { activityRepository } from '../repositories/ActivityRepository'
 import { fridgeService } from '../services/FridgeService'
@@ -7,7 +7,7 @@ import { fridgeEvents } from '../domain/events'
 import { ItemRepository } from '../repositories/ItemRepository'
 import { FridgeRepository } from '../repositories/FridgeRepository'
 import { RescueRepository } from '../repositories/RescueRepository'
-import { CommandInvoker, ItemStatusCommand } from '../domain/commands'
+import { ApproveJoinCommand, CommandInvoker, ItemStatusCommand } from '../domain/commands'
 import { selectMembership } from '../domain/membership'
 import { createId } from '../domain/id'
 
@@ -33,6 +33,7 @@ export const useAppStore=defineStore('app',{
   pendingMyJoinRequests:s=>s.myJoinRequests.filter(r=>r.status==='pending'),
   isOwner:s=>s.membership?.role==='owner',
   firebaseConnected:()=>firebaseEnabled,
+  demoMode:()=>demoEnabled,
   notifications:s=>{
    const rows=[]
    for(const request of s.myJoinRequests.filter(row=>['pending','rejected'].includes(row.status)))rows.push({id:`join-self-${request.fid}`,fid:request.fid,title:request.status==='pending'?'가입 신청 승인 대기 중':'가입 신청이 거절됐어요',detail:request.fridgeName||'초대받은 냉장고',at:request.requestedAt,target:'/fridges'})
@@ -195,7 +196,7 @@ export const useAppStore=defineStore('app',{
    catch(error){this.notify(this.errorMessage(error,'초대 코드 생성에 실패했어요.'))}
   },
   async approveJoinRequest(request){
-   try{await fridgeRepo.approveJoinRequest(request);this.joinRequests=this.joinRequests.filter(row=>row.uid!==request.uid);this.members=await fridgeRepo.members(this.fridge.id);this.notify(`${request.displayName}님의 가입을 승인했어요.`)}
+   try{await invoker.execute(new ApproveJoinCommand(request,row=>fridgeRepo.approveJoinRequest(row)),{trackUndo:false});this.joinRequests=this.joinRequests.filter(row=>row.uid!==request.uid);this.members=await fridgeRepo.members(this.fridge.id);this.notify(`${request.displayName}님의 가입을 승인했어요.`)}
    catch(error){this.notify(this.errorMessage(error,'승인하지 못했어요.'))}
   },
   async rejectJoinRequest(request){
@@ -224,7 +225,7 @@ export const useAppStore=defineStore('app',{
   },
   async addItem(input){const item=await fridgeService.add(input,this.user,this.fridge.id);this.items=[item,...this.items.filter(row=>row.id!==item.id)];this.activity('item-added',item);return item},
   async closeItem(item,status){const working={...item};await invoker.execute(new ItemStatusCommand(working,status,updated=>fridgeService.update(updated,this.fridge.id)));await this.load();this.activity(status,item)},
-  async undoLast(){try{await invoker.undo();await this.load();this.notify('마지막 상태 변경을 되돌렸어요.')}catch(error){this.notify(this.errorMessage(error,'되돌리기에 실패했어요.'))}},
+  async undoLast(){try{const undone=await invoker.undo();if(!undone)return this.notify('되돌릴 작업이 없어요.');await this.load();this.notify('마지막 상태 변경을 되돌렸어요.')}catch(error){this.notify(this.errorMessage(error,'되돌리기에 실패했어요.'))}},
   async updateItem(item){await fridgeService.update(item,this.fridge.id);await this.load();this.activity('수정',item)},
   activity(type,item){
    const fid=this.fridge?.id;if(!fid)return

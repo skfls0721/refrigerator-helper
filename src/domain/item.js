@@ -2,14 +2,26 @@ import { createId } from './id'
 
 export const ITEM_STATUS = Object.freeze({ STORED: '보관', SOON: '임박', EXPIRED: '만료', CONSUMED: '소비', DISCARDED: '폐기', SHARED: '나눔', RESCUED: '구조' })
 const terminal = new Set(['소비','폐기','나눔','구조'])
-export class ItemState {
-  constructor(value) { this.value = value }
-  canEdit() { return !terminal.has(this.value) }
+const activeStatuses = new Set(['보관','임박','만료'])
+class ActiveItemState {
+  canEdit() { return true }
   transition(next) {
-    if (!this.canEdit()) throw new Error('종료된 품목은 변경할 수 없어요.')
-    if (!['소비','폐기','나눔','구조'].includes(next)) throw new Error('올바르지 않은 상태 변경이에요.')
+    if (!terminal.has(next)) throw new Error('올바르지 않은 상태 변경이에요.')
     return new ItemState(next)
   }
+}
+class ClosedItemState {
+  canEdit() { return false }
+  transition() { throw new Error('종료된 품목은 변경할 수 없어요.') }
+}
+export class ItemState {
+  constructor(value) {
+    if (!activeStatuses.has(value) && !terminal.has(value)) throw new Error('알 수 없는 품목 상태예요.')
+    this.value = value
+    this.state = terminal.has(value) ? new ClosedItemState() : new ActiveItemState()
+  }
+  canEdit() { return this.state.canEdit() }
+  transition(next) { return this.state.transition(next) }
 }
 export class ExpiryPolicy {
   constructor(days) { this.days = days }
@@ -19,23 +31,49 @@ export class ExpiryPolicy {
   }
 }
 export class ExpiryPolicyFactory {
-  static forStorage(storage) { return new ExpiryPolicy(({냉장:3, 냉동:14, 실온:7})[storage] ?? 3) }
+  static forStorage(storage) {
+    return ({냉장:new RefrigeratedExpiryPolicy(), 냉동:new FrozenExpiryPolicy(), 실온:new RoomTemperatureExpiryPolicy()})[storage] || new RefrigeratedExpiryPolicy()
+  }
 }
+export class RefrigeratedExpiryPolicy extends ExpiryPolicy { constructor(){super(3)} }
+export class FrozenExpiryPolicy extends ExpiryPolicy { constructor(){super(14)} }
+export class RoomTemperatureExpiryPolicy extends ExpiryPolicy { constructor(){super(7)} }
 export const SortStrategy = {
   expiry: (a,b) => a.expiryDate.localeCompare(b.expiryDate),
   owner: (a,b) => a.ownerName.localeCompare(b.ownerName),
   category: (a,b) => a.category.localeCompare(b.category),
 }
-export class ItemFactory {
-  static defaults(category, today = new Date()) {
-    const days = ({채소:5, 유제품:7, 육류:3, 냉동식품:30, 과일:7})[category] || 7
+export class ItemSorter {
+  constructor(strategy=SortStrategy.expiry) { this.strategy=strategy }
+  setStrategy(strategy) { this.strategy=strategy; return this }
+  sort(items) { return [...items].sort(this.strategy) }
+}
+export class ItemCreator {
+  constructor(category) { this.category=category }
+  defaultDays() { return 7 }
+  defaultStorage() { return '냉장' }
+  defaults(today = new Date()) {
+    const days=this.defaultDays()
     const date = new Date(today); date.setDate(date.getDate()+days)
     const expiryDate = [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
-    return { storage: category==='냉동식품'?'냉동':'냉장', expiryDate }
+    return { storage:this.defaultStorage(), expiryDate }
   }
-  static create(category, overrides = {}) {
-    return new ItemBuilder().set('category', category).assign(ItemFactory.defaults(category)).set('qty',1).set('zone','shared').set('status','보관').set('memo','').set('ownerId','').set('ownerName','나').set('createdAt',Date.now()).assign(overrides).build()
+  create(overrides = {}) {
+    return new ItemBuilder().set('category',this.category).assign(this.defaults()).set('qty',1).set('zone','shared').set('status','보관').set('memo','').set('ownerId','').set('ownerName','나').set('createdAt',Date.now()).assign(overrides).build()
   }
+}
+export class VegetableItemCreator extends ItemCreator { defaultDays(){return 5} }
+export class DairyItemCreator extends ItemCreator { defaultDays(){return 7} }
+export class MeatItemCreator extends ItemCreator { defaultDays(){return 3} }
+export class FruitItemCreator extends ItemCreator { defaultDays(){return 7} }
+export class FrozenItemCreator extends ItemCreator { defaultDays(){return 30} defaultStorage(){return '냉동'} }
+export class ItemFactory {
+  static forCategory(category) {
+    const Creator=({채소:VegetableItemCreator,유제품:DairyItemCreator,육류:MeatItemCreator,과일:FruitItemCreator,냉동식품:FrozenItemCreator})[category]||ItemCreator
+    return new Creator(category)
+  }
+  static defaults(category,today=new Date()) { return ItemFactory.forCategory(category).defaults(today) }
+  static create(category,overrides={}) { return ItemFactory.forCategory(category).create(overrides) }
 }
 export class ItemBuilder {
   constructor() { this.data = {} }
@@ -47,14 +85,22 @@ export class ItemBuilder {
     return { id: this.data.id || createId(), ...this.data }
   }
 }
+export class ValidationHandler {
+  constructor() { this.next=null }
+  setNext(handler) { this.next=handler; return handler }
+  check() { return null }
+  handle(item) { const error=this.check(item); return error?[error]:(this.next?this.next.handle(item):[]) }
+}
+export class NameHandler extends ValidationHandler { check(item){return String(item.name||'').trim()?null:'품목 이름을 입력해 주세요.'} }
+export class QuantityHandler extends ValidationHandler { check(item){return Number.isInteger(Number(item.qty))&&Number(item.qty)>=1?null:'수량은 1개 이상 입력해 주세요.'} }
+export class ExpiryDateHandler extends ValidationHandler { check(item){return item.expiryDate?null:'유통기한을 선택해 주세요.'} }
+export class StorageHandler extends ValidationHandler { check(item){return ['냉장','냉동','실온'].includes(item.storage)?null:'보관 방식을 선택해 주세요.'} }
 export class ValidationChain {
-  validate(item) {
-    if (!String(item.name||'').trim()) return ['품목 이름을 입력해 주세요.']
-    if (!Number.isInteger(Number(item.qty)) || Number(item.qty)<1) return ['수량은 1개 이상 입력해 주세요.']
-    if (!item.expiryDate) return ['유통기한을 선택해 주세요.']
-    if (!['냉장','냉동','실온'].includes(item.storage)) return ['보관 방식을 선택해 주세요.']
-    return []
+  constructor(handlers=[new NameHandler(),new QuantityHandler(),new ExpiryDateHandler(),new StorageHandler()]) {
+    this.head=handlers[0]||null
+    handlers.slice(1).reduce((previous,current)=>previous.setNext(current),this.head)
   }
+  validate(item) { return this.head?this.head.handle(item):[] }
 }
 export class FridgeEventBus {
   listeners = new Set()
