@@ -38,8 +38,10 @@ async function applyCode(){if(busy.value)return;busy.value=true;await store.appl
       <RouterLink to="/fridges" class="community-brand"><span class="brand-mark small">🧊</span><span><b>냉장고 구조대</b><small>냉장고 식재료 구조대</small></span></RouterLink>
       <div class="fridges-header-actions">
         <RouterLink to="/community" class="community-home">냉털 광장 ↗</RouterLink>
-        <span class="community-user">{{store.user?.displayName||'사용자'}}</span>
-        <button class="button ghost app-logout" type="button" @click="store.logout">로그아웃</button>
+        <template v-if="store.user">
+          <button class="button ghost app-logout" type="button" @click="store.logout">로그아웃</button>
+        </template>
+        <RouterLink v-else to="/login" class="button ghost app-login">로그인</RouterLink>
       </div>
     </header>
 
@@ -76,11 +78,11 @@ async function applyCode(){if(busy.value)return;busy.value=true;await store.appl
         <section class="fridge-actions-grid">
           <article class="panel onboarding-card fridge-action-card">
             <span>⌂</span><h2>새 냉장고 만들기</h2><p>가족마다 별도의 냉장고 공간을 만들어요.</p>
-            <form class="onboarding-form" @submit.prevent="createFridge"><input v-model="name" maxlength="24" aria-label="새 냉장고 이름" placeholder="예: 우리집 냉장고"><button class="button primary" :disabled="busy">냉장고 만들기 →</button></form>
+            <form class="onboarding-form" @submit.prevent="createFridge"><input v-model="name" class="fridge-entry-input" maxlength="24" aria-label="새 냉장고 이름" placeholder="예: 우리집 냉장고"><button class="button primary" :disabled="busy">냉장고 만들기 →</button></form>
           </article>
           <article class="panel onboarding-card fridge-action-card">
             <span>✉️</span><h2>초대 코드로 신청하기</h2><p>주인의 승인을 받으면 해당 냉장고에 참여할 수 있어요.</p>
-            <form class="onboarding-form" @submit.prevent="applyCode"><input v-model="code" maxlength="6" aria-label="초대 코드" placeholder="초대 코드 6자리"><button class="button primary" :disabled="busy||!code.trim()">가입 신청 →</button></form>
+            <form class="onboarding-form" @submit.prevent="applyCode"><input v-model="code" class="fridge-entry-input invite-code-input" maxlength="6" aria-label="초대 코드" placeholder="초대 코드 6자리"><button class="button primary" :disabled="busy||!code.trim()">가입 신청 →</button></form>
           </article>
         </section>
       </template>
