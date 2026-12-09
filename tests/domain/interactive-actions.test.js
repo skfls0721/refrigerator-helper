@@ -72,4 +72,35 @@ describe('냉장고·레시피 화면의 주요 버튼', () => {
     await wrapper.find('.recipe-dialog-close').trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
   })
+
+  it('설정 메뉴를 누르면 설정 화면으로 이동한다', async () => {
+    const membership = { fid: 'demo-fridge', fridgeName: '테스트 냉장고', role: 'owner' }
+    store.memberships = [membership]
+    store.selectedFridgeId = membership.fid
+    store.membership = membership
+    store.membershipStatus = 'member'
+    store.fridge = { id: membership.fid, name: membership.fridgeName }
+    vi.spyOn(store, 'selectFridge').mockResolvedValue(true)
+    await router.push(`/fridge/${membership.fid}/overview`)
+    wrapper = mount(DashboardView, {
+      global: { plugins: [pinia, router], stubs: { Sidebar: true, ItemCard: true, ItemForm: true } },
+    })
+    await flushPromises()
+
+    const fridgeManagementButton = wrapper.findAll('button').find((button) => button.text().includes('냉장고 관리'))
+    expect(fridgeManagementButton).toBeTruthy()
+    await fridgeManagementButton.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(`/fridge/${membership.fid}/settings`)
+
+    await router.push(`/fridge/${membership.fid}/overview`)
+    await flushPromises()
+    const settingsButton = wrapper.findAll('.mobile-nav button').find((button) => button.text().includes('설정'))
+    expect(settingsButton).toBeTruthy()
+    await settingsButton.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe(`/fridge/${membership.fid}/settings`)
+    expect(store.activeNav).toBe('settings')
+  })
 })
