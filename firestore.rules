@@ -153,8 +153,8 @@ service cloud.firestore {
       );
       allow delete: if signedIn() && resource.data.authorId == request.auth.uid;
       match /comments/{cid} {
-        allow read: if true;
-        allow create: if signedIn() && request.resource.data.keys().hasOnly(['authorId','authorName','body','createdAt']) && request.resource.data.authorId == request.auth.uid && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 40 && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 300;
+        allow read: if exists(/databases/$(database)/documents/posts/$(pid));
+        allow create: if exists(/databases/$(database)/documents/posts/$(pid)) && signedIn() && request.resource.data.keys().hasOnly(['authorId','authorName','body','createdAt']) && request.resource.data.authorId == request.auth.uid && request.resource.data.authorName is string && request.resource.data.authorName.size() <= 40 && request.resource.data.body is string && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 300;
         allow update: if false;
         allow delete: if signedIn() && (resource.data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(pid)).data.authorId == request.auth.uid);
       }
@@ -164,15 +164,15 @@ service cloud.firestore {
           return get(postPath).data.likesCount is int && getAfter(postPath).data.likesCount is int &&
             getAfter(postPath).data.likesCount == get(postPath).data.likesCount + delta;
         }
-        allow read: if true;
-        allow create: if signedIn() && uid == request.auth.uid &&
+        allow read: if exists(/databases/$(database)/documents/posts/$(pid));
+        allow create: if exists(/databases/$(database)/documents/posts/$(pid)) && signedIn() && uid == request.auth.uid &&
           request.resource.data.keys().hasOnly(['uid','createdAt']) && request.resource.data.uid == request.auth.uid && likeCounterMatches(1);
         allow delete: if signedIn() && uid == request.auth.uid && likeCounterMatches(-1);
         allow update: if false;
       }
       match /reports/{uid} {
-        allow read: if signedIn() && (uid == request.auth.uid || get(/databases/$(database)/documents/posts/$(pid)).data.authorId == request.auth.uid);
-        allow create: if signedIn() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid','reason','createdAt']) &&
+        allow read: if exists(/databases/$(database)/documents/posts/$(pid)) && signedIn() && (uid == request.auth.uid || get(/databases/$(database)/documents/posts/$(pid)).data.authorId == request.auth.uid);
+        allow create: if exists(/databases/$(database)/documents/posts/$(pid)) && signedIn() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid','reason','createdAt']) &&
           request.resource.data.uid == request.auth.uid && request.resource.data.reason is string && request.resource.data.reason.size() <= 300;
         allow delete: if signedIn() && (uid == request.auth.uid || get(/databases/$(database)/documents/posts/$(pid)).data.authorId == request.auth.uid);
         allow update: if false;
