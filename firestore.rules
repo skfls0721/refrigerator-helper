@@ -34,7 +34,10 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.createdBy == request.auth.uid && owner(resource.data.fridgeId);
     }
     match /fridges/{fid} {
-      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly(['name','ownerId','createdAt']) &&
+        request.resource.data.ownerId == request.auth.uid &&
+        request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 24;
       allow read: if member(fid);
       allow update: if owner(fid) && request.resource.data.ownerId == resource.data.ownerId;
       allow delete: if false;
@@ -51,14 +54,23 @@ service cloud.firestore {
       }
       match /joinRequests/{uid} {
         allow read: if (signedIn() && request.auth.uid == uid) || owner(fid);
-        allow create: if signedIn() && uid == request.auth.uid && request.resource.data.uid == request.auth.uid &&
+        function validRequest(data) {
+          return data.keys().hasOnly(['uid','displayName','code','fridgeName','status','requestedAt']) &&
+            data.uid == request.auth.uid && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 30 &&
+            data.code is string && data.code.matches('^[A-HJ-NP-Z2-9]{6}$') &&
+            data.fridgeName is string && data.fridgeName.size() >= 1 && data.fridgeName.size() <= 24;
+        }
+        allow create: if signedIn() && uid == request.auth.uid && validRequest(request.resource.data) &&
           request.resource.data.status == 'pending' &&
           !exists(/databases/$(database)/documents/fridges/$(fid)/members/$(uid)) &&
           exists(/databases/$(database)/documents/inviteCodes/$(request.resource.data.code)) &&
           get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.code)).data.fridgeId == fid;
         allow update: if request.resource.data.uid == resource.data.uid &&
-          ((owner(fid) && request.resource.data.status == 'rejected' && resource.data.status == 'pending') ||
+          ((owner(fid) && request.resource.data.status == 'rejected' && resource.data.status == 'pending' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])) ||
            (signedIn() && request.auth.uid == uid && resource.data.status == 'rejected' && request.resource.data.status == 'pending' &&
+            validRequest(request.resource.data) &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName','code','fridgeName','requestedAt','status']) &&
             exists(/databases/$(database)/documents/inviteCodes/$(request.resource.data.code)) &&
             get(/databases/$(database)/documents/inviteCodes/$(request.resource.data.code)).data.fridgeId == fid));
         allow delete: if owner(fid) || (signedIn() && request.auth.uid == uid && resource.data.status == 'pending');
@@ -66,24 +78,39 @@ service cloud.firestore {
       match /items/{iid} {
         allow read: if member(fid);
         allow create: if member(fid) && request.resource.data.ownerId == request.auth.uid && validItem(request.resource.data);
-        allow update: if member(fid) && resource.data.status in ['보관','임박','만료'] &&
+        function undoWindow() {
+          return resource.data.status in ['소비','폐기','나눔'] &&
+            request.resource.data.status in ['보관','임박','만료'] &&
+            resource.data.closedAt is int && request.time.toMillis() >= resource.data.closedAt &&
+            request.time.toMillis() - resource.data.closedAt <= 60000 &&
+            (resource.data.zone == 'shared' || resource.data.ownerId == request.auth.uid) &&
+            request.resource.data.ownerId == resource.data.ownerId && request.resource.data.zone == resource.data.zone &&
+            request.resource.data.category == resource.data.category && request.resource.data.createdAt == resource.data.createdAt &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','closedAt']) &&
+            validItem(request.resource.data);
+        }
+        allow update: if member(fid) && (undoWindow() || (resource.data.status in ['보관','임박','만료'] &&
           (resource.data.zone == 'shared' || resource.data.ownerId == request.auth.uid) &&
           request.resource.data.ownerId == resource.data.ownerId && request.resource.data.zone == resource.data.zone &&
           request.resource.data.category == resource.data.category && request.resource.data.createdAt == resource.data.createdAt &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','qty','expiryDate','memo','status','closedAt']) &&
-          validItem(request.resource.data);
+          validItem(request.resource.data)));
         allow delete: if false;
       }
       match /rescues/{rid} {
         allow read: if member(fid);
         allow create: if member(fid) && request.resource.data.requesterId == request.auth.uid && request.resource.data.itemId == rid && request.resource.data.itemOwnerId == get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.ownerId && request.resource.data.itemOwnerId != request.auth.uid && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.status in ['보관','임박','만료'] && ((request.resource.data.status == 'pending' && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'personal') || (request.resource.data.status == 'approved' && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'shared'));
-        allow update: if member(fid) &&
-          get(/databases/$(database)/documents/fridges/$(fid)/items/$(resource.data.itemId)).data.ownerId == request.auth.uid &&
-          resource.data.status == 'pending' && request.resource.data.status in ['approved','rejected'] &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
-          request.resource.data.requesterId == resource.data.requesterId &&
-          request.resource.data.itemId == resource.data.itemId &&
-          request.resource.data.itemOwnerId == resource.data.itemOwnerId;
+        allow update: if member(fid) && (
+          (get(/databases/$(database)/documents/fridges/$(fid)/items/$(resource.data.itemId)).data.ownerId == request.auth.uid &&
+            resource.data.status == 'pending' && request.resource.data.status in ['approved','rejected'] &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+            request.resource.data.requesterId == resource.data.requesterId &&
+            request.resource.data.itemId == resource.data.itemId &&
+            request.resource.data.itemOwnerId == resource.data.itemOwnerId) ||
+          (request.auth.uid == resource.data.requesterId && resource.data.status == 'rejected' && request.resource.data.status == 'pending' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','createdAt']) &&
+            request.resource.data.itemId == resource.data.itemId && request.resource.data.itemOwnerId == resource.data.itemOwnerId &&
+            request.resource.data.requesterId == resource.data.requesterId));
         allow delete: if false;
       }
       match /shopping/{sid} {
@@ -132,9 +159,15 @@ service cloud.firestore {
         allow delete: if signedIn() && (resource.data.authorId == request.auth.uid || get(/databases/$(database)/documents/posts/$(pid)).data.authorId == request.auth.uid);
       }
       match /likes/{uid} {
+        function likeCounterMatches(delta) {
+          let postPath = /databases/$(database)/documents/posts/$(pid);
+          return get(postPath).data.likesCount is int && getAfter(postPath).data.likesCount is int &&
+            getAfter(postPath).data.likesCount == get(postPath).data.likesCount + delta;
+        }
         allow read: if true;
-        allow create: if signedIn() && uid == request.auth.uid && request.resource.data.uid == request.auth.uid;
-        allow delete: if signedIn() && (uid == request.auth.uid || get(/databases/$(database)/documents/posts/$(pid)).data.authorId == request.auth.uid);
+        allow create: if signedIn() && uid == request.auth.uid &&
+          request.resource.data.keys().hasOnly(['uid','createdAt']) && request.resource.data.uid == request.auth.uid && likeCounterMatches(1);
+        allow delete: if signedIn() && uid == request.auth.uid && likeCounterMatches(-1);
         allow update: if false;
       }
       match /reports/{uid} {
