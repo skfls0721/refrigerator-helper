@@ -39,7 +39,7 @@ async function applyCode(){if(busy.value)return;busy.value=true;await store.appl
       <div class="fridges-header-actions">
         <RouterLink to="/community" class="community-home">냉털 광장 ↗</RouterLink>
         <span class="community-user">{{store.user?.displayName||'사용자'}}</span>
-        <button class="button ghost" @click="store.logout">로그아웃</button>
+        <button class="button ghost app-logout" type="button" @click="store.logout">로그아웃</button>
       </div>
     </header>
 
