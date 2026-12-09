@@ -64,4 +64,11 @@ describe('문서 상태 기반 알림', () => {
     expect(store.shopping).toHaveLength(1)
     expect(store.shopping[0].id).toBe('shopping-1')
   })
+
+  it('권한·네트워크·인덱스 오류에 서로 다른 안내를 제공한다', () => {
+    const store = useAppStore()
+    expect(store.errorMessage({ code: 'permission-denied' })).toContain('권한')
+    expect(store.errorMessage({ code: 'unavailable' })).toContain('네트워크')
+    expect(store.errorMessage({ code: 'failed-precondition' })).toContain('인덱스')
+  })
 })

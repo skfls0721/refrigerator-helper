@@ -5,7 +5,7 @@
     {"collectionGroup":"posts","queryScope":"COLLECTION","fields":[{"fieldPath":"ingredients","arrayConfig":"CONTAINS"},{"fieldPath":"likesCount","order":"DESCENDING"},{"fieldPath":"createdAt","order":"DESCENDING"}]}
   ],
   "fieldOverrides": [
-    {"collectionGroup":"members","fieldPath":"uid","indexes":[{"order":"ASCENDING","queryScope":"COLLECTION_GROUP"}]},
-    {"collectionGroup":"joinRequests","fieldPath":"uid","indexes":[{"order":"ASCENDING","queryScope":"COLLECTION_GROUP"}]}
+    {"collectionGroup":"members","fieldPath":"uid","indexes":[{"order":"ASCENDING","queryScope":"COLLECTION"},{"order":"ASCENDING","queryScope":"COLLECTION_GROUP"}]},
+    {"collectionGroup":"joinRequests","fieldPath":"uid","indexes":[{"order":"ASCENDING","queryScope":"COLLECTION"},{"order":"ASCENDING","queryScope":"COLLECTION_GROUP"}]}
   ]
 }
