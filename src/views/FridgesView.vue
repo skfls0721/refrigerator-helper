@@ -47,6 +47,10 @@ async function applyCode(){if(busy.value)return;busy.value=true;await store.appl
       <section v-if="!store.ready||store.membershipStatus==='loading'" class="panel fridge-loading">
         <span class="eyebrow">YOUR SPACES</span><h1>냉장고를 확인하고 있어요</h1><p>잠시만 기다려 주세요.</p>
       </section>
+      <section v-else-if="store.membershipStatus==='error'" class="panel fridge-loading" role="alert">
+        <span class="eyebrow">YOUR SPACES</span><h1>냉장고 목록을 불러오지 못했어요</h1><p>{{store.membershipError}}</p>
+        <button class="button primary" @click="store.retryMemberships">다시 불러오기</button>
+      </section>
 
       <template v-else>
         <section class="fridges-title">
