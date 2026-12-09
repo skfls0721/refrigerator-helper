@@ -1,4 +1,4 @@
-# Refrigerator Helper 🥬
+# Refrigerator Helper 🧊
 
 가족이나 룸메이트가 함께 냉장고 재료를 관리하고, 임박한 음식을 구조해 낭비를 줄이는 Vue 3 싱글 페이지 앱입니다. 누구나 읽을 수 있는 공개 냉털 광장에서 남은 재료 활용법도 나눕니다.
 
@@ -103,8 +103,12 @@ export JCLOUD_KNOWN_HOSTS=/path/to/known_hosts
 
 Hash 라우팅이라 새로고침 fallback은 필요하지 않습니다. 이 인스턴스의 HTTP 접속 주소는 `http://s.jedutools.io:21135/`입니다. Firebase Authentication 승인된 도메인에 `s.jedutools.io`를 추가하고, 배포 주소에서 가입·로그인·새로고침·저장을 확인합니다.
 
-## 배포 상태와 남은 Firebase 연결 작업
+## Firebase 설정과 배포 확인
 
-JCloud `http://s.jedutools.io:21135/`에 현재 데모 모드를 배포했습니다. 이메일/비밀번호 입력은 이 브라우저의 로컬 데모 계정을 만들며, 데이터도 이 브라우저에만 저장됩니다. Firebase 프로젝트 설정을 `.env.local`에 추가하면 Firebase Authentication과 Firestore를 쓰는 빌드로 같은 주소에 재배포할 수 있습니다.
+Firebase 웹 앱 설정은 `.env.local`에 두며, 이 파일은 저장소에 커밋하지 않습니다. 현재 사용 프로젝트 ID는 `refrigerator-helper-personal`입니다. 배포할 때도 이 환경 변수를 설정한 뒤 `deploy/jcloud-deploy.sh`를 실행해야 Firebase Authentication과 Firestore에 연결된 빌드가 올라갑니다. 환경 변수가 없는 로컬 개발 빌드는 데모 모드로 동작하며, 데모 데이터는 현재 브라우저에만 저장됩니다.
 
-Firebase 프로젝트 생성 후 Firestore Rules를 적용하고, 두 계정으로 가입 승인·개인칸 구조 요청·권한 거절 동작을 실제 환경에서 확인해야 합니다. 테스트용 계정은 저장소에 기록하지 말고 LMS 제출란에만 전달합니다. AI·외부 자료를 활용한 부분과 직접 수정·검증한 부분은 최종 보고서에 구분해 적습니다.
+Rules와 색인은 아래 명령으로 프로젝트에 적용합니다. 배포 후 Auth의 승인된 도메인에 `s.jedutools.io`가 있는지 확인하고, 외부 브라우저에서 가입·로그인·가입 승인·개인칸 권한 거절·새로고침 후 데이터 유지를 점검합니다. 테스트 계정은 저장소나 README에 기록하지 않습니다.
+
+```bash
+npx firebase deploy --only firestore:rules,firestore:indexes --project refrigerator-helper-personal
+```
