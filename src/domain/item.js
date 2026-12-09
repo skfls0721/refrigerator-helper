@@ -1,3 +1,5 @@
+import { createId } from './id'
+
 export const ITEM_STATUS = Object.freeze({ STORED: '보관', SOON: '임박', EXPIRED: '만료', CONSUMED: '소비', DISCARDED: '폐기', SHARED: '나눔', RESCUED: '구조' })
 const terminal = new Set(['소비','폐기','나눔','구조'])
 export class ItemState {
@@ -25,10 +27,14 @@ export const SortStrategy = {
   category: (a,b) => a.category.localeCompare(b.category),
 }
 export class ItemFactory {
-  static create(category, overrides = {}) {
+  static defaults(category, today = new Date()) {
     const days = ({채소:5, 유제품:7, 육류:3, 냉동식품:30, 과일:7})[category] || 7
-    const date = new Date(); date.setDate(date.getDate()+days)
-    return new ItemBuilder().set('category', category).set('storage', category==='냉동식품'?'냉동':'냉장').set('expiryDate', date.toISOString().slice(0,10)).set('qty',1).set('zone','shared').set('status','보관').set('memo','').set('ownerId','').set('ownerName','나').set('createdAt',Date.now()).assign(overrides).build()
+    const date = new Date(today); date.setDate(date.getDate()+days)
+    const expiryDate = [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-')
+    return { storage: category==='냉동식품'?'냉동':'냉장', expiryDate }
+  }
+  static create(category, overrides = {}) {
+    return new ItemBuilder().set('category', category).assign(ItemFactory.defaults(category)).set('qty',1).set('zone','shared').set('status','보관').set('memo','').set('ownerId','').set('ownerName','나').set('createdAt',Date.now()).assign(overrides).build()
   }
 }
 export class ItemBuilder {
@@ -38,7 +44,7 @@ export class ItemBuilder {
   build() {
     const errors = new ValidationChain().validate(this.data)
     if (errors.length) throw new Error(errors[0])
-    return { id: this.data.id || crypto.randomUUID(), ...this.data }
+    return { id: this.data.id || createId(), ...this.data }
   }
 }
 export class ValidationChain {
@@ -59,6 +65,16 @@ export function rescuedScore(count) { return count * 10 }
 export function wasteRate({ discarded=0, consumed=0, rescued=0, shared=0 }={}) {
   const total=discarded+consumed+rescued+shared
   return total ? Math.round(discarded/total*100) : 0
+}
+export function wasteFreeStreak(items=[],today=new Date()) {
+  const dayKey=value=>{const date=new Date(value?.toDate?.()??value??0);return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`}
+  const dayNumber=key=>{const [year,month,day]=key.split('-').map(Number);return Math.floor(Date.UTC(year,month-1,day)/86400000)}
+  const created=items.map(item=>item.createdAt).filter(Boolean).map(dayKey)
+  if(!created.length)return 0
+  const discards=items.filter(item=>item.status==='폐기'&&item.closedAt).map(item=>dayKey(item.closedAt))
+  const lastDiscard=discards.sort((a,b)=>dayNumber(b)-dayNumber(a))[0]
+  const current=dayKey(today)
+  return lastDiscard?Math.max(0,dayNumber(current)-dayNumber(lastDiscard)):Math.max(0,dayNumber(current)-Math.min(...created.map(dayNumber))+1)
 }
 export function expiryLabel(item, today=new Date()) {
   const end=new Date(`${item.expiryDate}T00:00:00`); const now=new Date(today); now.setHours(0,0,0,0)

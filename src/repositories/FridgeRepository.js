@@ -4,63 +4,81 @@ import {
 } from 'firebase/firestore'
 import { db, firebaseEnabled } from '../firebase'
 import { normalizeInviteCode, validateFridgeName } from '../domain/fridge'
-import { chooseJoinRequest, chooseMembership } from '../domain/membership'
+import { createId, secureRandomBytes } from '../domain/id'
 
 const localRead = (key, fallback=[]) => JSON.parse(localStorage.getItem(key)||JSON.stringify(fallback))
+const localKey = (name,fid) => `fridge-rescue-${name}-${fid}`
+
+async function membershipRows(rows) {
+  return Promise.all(rows.map(async row=>{
+    const membership={fid:row.ref.parent.parent.id,...row.data()}
+    if(membership.fridgeName)return membership
+    const fridge=await getDoc(doc(db,'fridges',membership.fid))
+    return {...membership,fridgeName:fridge.exists()?fridge.data().name:'함께하는 냉장고'}
+  }))
+}
 
 export class FridgeRepository {
   async ensureUserProfile(user) {
     if (firebaseEnabled) await setDoc(doc(db,'users',user.uid),{displayName:user.displayName||'사용자'},{merge:true})
   }
-  async findMembership(uid) {
-    if (!firebaseEnabled) return localStorage.getItem('fridge-rescue-demo-member') === 'left'
-      ? null : {fid:'demo',uid,displayName:localStorage.getItem('fridge-rescue-user-name')||'나',role:'owner'}
+  async findMemberships(uid) {
+    if (!firebaseEnabled) {
+      const stored=localRead('fridge-rescue-demo-memberships',null)
+      if(stored)return stored.filter(row=>row.uid===uid)
+      return localStorage.getItem('fridge-rescue-demo-member') === 'left' ? []
+        : [{fid:'demo',uid,displayName:localStorage.getItem('fridge-rescue-user-name')||'나',fridgeName:localRead('fridge-rescue-fridge',{id:'demo',name:'우리집 냉장고'}).name,role:'owner',joinedAt:0}]
+    }
     const snap=await getDocs(query(collectionGroup(db,'members'),where('uid','==',uid)))
-    if (snap.empty) return null
-    return chooseMembership(snap.docs.map(member=>({fid:member.ref.parent.parent.id,...member.data()})))
+    return membershipRows(snap.docs)
   }
-  async findJoinRequest(uid) {
-    if (!firebaseEnabled) return localRead('fridge-rescue-demo-request',null)
+  async findJoinRequests(uid) {
+    if (!firebaseEnabled) {
+      const stored=localRead('fridge-rescue-demo-join-requests',null)
+      return stored?stored.filter(row=>row.uid===uid):[localRead('fridge-rescue-demo-request',null)].filter(Boolean)
+    }
     const snap=await getDocs(query(collectionGroup(db,'joinRequests'),where('uid','==',uid)))
-    if (snap.empty) return null
-    return chooseJoinRequest(snap.docs.map(request=>({fid:request.ref.parent.parent.id,...request.data()})))
+    return snap.docs.map(request=>({fid:request.ref.parent.parent.id,...request.data()}))
   }
-  watchMembership(uid,onMembership,onError) {
+  watchMemberships(uid,onMembership,onError) {
     if (!firebaseEnabled) return () => {}
     const q=query(collectionGroup(db,'members'),where('uid','==',uid))
-    return onSnapshot(q,snap=>{
-      onMembership(chooseMembership(snap.docs.map(row=>({fid:row.ref.parent.parent.id,...row.data()}))))
-    },onError)
+    return onSnapshot(q,snap=>{membershipRows(snap.docs).then(onMembership).catch(onError)},onError)
   }
-  watchJoinRequest(uid,onRequest,onError) {
+  watchJoinRequests(uid,onRequests,onError) {
     if (!firebaseEnabled) return () => {}
     const q=query(collectionGroup(db,'joinRequests'),where('uid','==',uid))
-    return onSnapshot(q,snap=>{
-      onRequest(chooseJoinRequest(snap.docs.map(row=>({fid:row.ref.parent.parent.id,...row.data()}))))
-    },onError)
+    return onSnapshot(q,snap=>onRequests(snap.docs.map(row=>({fid:row.ref.parent.parent.id,...row.data()}))),onError)
   }
   async createFridge(user,name) {
     name=validateFridgeName(name)
-    const id=crypto.randomUUID()
+    const id=createId()
     if (!firebaseEnabled) {
       const fridge={id,name}
-      localStorage.setItem('fridge-rescue-fridge',JSON.stringify(fridge))
-      localStorage.setItem('fridge-rescue-demo-member','owner')
-      return {fid:id,uid:user.uid,displayName:user.displayName||'사용자',role:'owner',fridgeName:name}
+      const fridges=localRead('fridge-rescue-demo-fridges',{})
+      fridges[id]=fridge;localStorage.setItem('fridge-rescue-demo-fridges',JSON.stringify(fridges))
+      const membership={fid:id,uid:user.uid,displayName:user.displayName||'사용자',role:'owner',fridgeName:name,joinedAt:Date.now()}
+      const memberships=localRead('fridge-rescue-demo-memberships',[]);memberships.push(membership);localStorage.setItem('fridge-rescue-demo-memberships',JSON.stringify(memberships))
+      localStorage.setItem(localKey('members',id),JSON.stringify([{uid:user.uid,name:user.displayName||'사용자',displayName:user.displayName||'사용자',role:'owner'}]))
+      return membership
     }
     const batch=writeBatch(db), fridgeRef=doc(db,'fridges',id)
     batch.set(fridgeRef,{name,ownerId:user.uid,createdAt:serverTimestamp()})
-    batch.set(doc(fridgeRef,'members',user.uid),{uid:user.uid,displayName:user.displayName||'사용자',role:'owner',joinedAt:serverTimestamp()})
+    batch.set(doc(fridgeRef,'members',user.uid),{uid:user.uid,displayName:user.displayName||'사용자',fridgeName:name,role:'owner',joinedAt:serverTimestamp()})
     batch.set(doc(db,'users',user.uid),{displayName:user.displayName||'사용자'},{merge:true})
     await batch.commit()
     return {fid:id,uid:user.uid,displayName:user.displayName||'사용자',role:'owner',fridgeName:name}
   }
+  async renameFridge(fridgeId,name) {
+    if(firebaseEnabled) await updateDoc(doc(db,'fridges',fridgeId),{name})
+    else {const fridges=localRead('fridge-rescue-demo-fridges',{});fridges[fridgeId]={...(fridges[fridgeId]||{}),id:fridgeId,name};localStorage.setItem('fridge-rescue-demo-fridges',JSON.stringify(fridges))}
+  }
   async createInviteCode(fridgeId,fridgeName,user) {
     const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-    const bytes=crypto.getRandomValues(new Uint8Array(6))
+    const bytes=secureRandomBytes(6)
     const code=[...bytes].map(b=>chars[b%chars.length]).join('')
     if(firebaseEnabled){const fridgeRef=doc(db,'fridges',fridgeId),fridge=await getDoc(fridgeRef),batch=writeBatch(db),oldCode=fridge.data()?.inviteCode;batch.set(doc(db,'inviteCodes',code),{fridgeId,fridgeName,createdBy:user.uid,createdAt:serverTimestamp()});batch.update(fridgeRef,{inviteCode:code});if(oldCode&&oldCode!==code)batch.delete(doc(db,'inviteCodes',oldCode));await batch.commit()}
-    else{const oldCode=localStorage.getItem('fridge-rescue-current-invite');if(oldCode)localStorage.removeItem(`fridge-rescue-invite-${oldCode}`);localStorage.setItem(`fridge-rescue-invite-${code}`,JSON.stringify({fridgeId,fridgeName}));localStorage.setItem('fridge-rescue-current-invite',code)}
+    else{const oldCode=localStorage.getItem(`fridge-rescue-current-invite-${fridgeId}`);if(oldCode)localStorage.removeItem(`fridge-rescue-invite-${oldCode}`);localStorage.setItem(`fridge-rescue-invite-${code}`,JSON.stringify({fridgeId,fridgeName}));localStorage.setItem(`fridge-rescue-current-invite-${fridgeId}`,code)}
     return code
   }
   async submitJoinRequest(user,code) {
@@ -68,8 +86,13 @@ export class FridgeRepository {
     if(!firebaseEnabled){
       const invite=localRead(`fridge-rescue-invite-${normalized}`,null)
       if(!invite) throw new Error('초대 코드를 확인해 주세요.')
-      const request={uid:user.uid,displayName:user.displayName,code:normalized,status:'pending',requestedAt:Date.now(),...invite}
-      localStorage.setItem('fridge-rescue-demo-request',JSON.stringify(request));const ownerRequests=localRead('fridge-rescue-owner-requests',[]);ownerRequests.unshift(request);localStorage.setItem('fridge-rescue-owner-requests',JSON.stringify(ownerRequests));return request
+      const memberships=localRead('fridge-rescue-demo-memberships',[])
+      if(!memberships.length&&localStorage.getItem('fridge-rescue-demo-member')!=='left')memberships.push({fid:'demo',uid:localStorage.getItem('fridge-rescue-user-id')||'demo-user',fridgeName:localRead('fridge-rescue-fridge',{id:'demo',name:'우리집 냉장고'}).name,role:'owner',joinedAt:0})
+      if(memberships.some(row=>row.uid===user.uid&&row.fid===invite.fridgeId))throw new Error('이미 이 냉장고의 구성원이에요.')
+      const requests=localRead('fridge-rescue-demo-join-requests',[])
+      if(requests.some(row=>row.uid===user.uid&&row.fid===invite.fridgeId&&row.status==='pending'))throw new Error('이미 이 냉장고에 가입 신청을 보냈어요.')
+      const request={uid:user.uid,displayName:user.displayName,code:normalized,status:'pending',requestedAt:Date.now(),fridgeName:invite.fridgeName,...invite,fid:invite.fridgeId}
+      requests.unshift(request);localStorage.setItem('fridge-rescue-demo-join-requests',JSON.stringify(requests));localStorage.setItem(localKey('owner-requests',invite.fridgeId),JSON.stringify([request,...localRead(localKey('owner-requests',invite.fridgeId),[])]));return request
     }
     const inviteSnap=await getDoc(doc(db,'inviteCodes',normalized))
     if(!inviteSnap.exists()) throw new Error('초대 코드를 확인해 주세요.')
@@ -78,16 +101,16 @@ export class FridgeRepository {
     if(existing.exists()&&existing.data().status==='pending') throw new Error('이미 가입 신청을 보냈어요.')
     const member=await getDoc(doc(db,'fridges',invite.fridgeId,'members',user.uid))
     if(member.exists()) throw new Error('이미 이 냉장고의 구성원이에요.')
-    const request={uid:user.uid,displayName:user.displayName||'사용자',code:normalized,status:'pending',requestedAt:serverTimestamp()}
+    const request={uid:user.uid,displayName:user.displayName||'사용자',code:normalized,fridgeName:invite.fridgeName,status:'pending',requestedAt:serverTimestamp()}
     await setDoc(requestRef,request)
     return {fid:invite.fridgeId,fridgeName:invite.fridgeName,...request,requestedAt:Date.now()}
   }
   async cancelJoinRequest(request) {
     if(firebaseEnabled) await deleteDoc(doc(db,'fridges',request.fid,'joinRequests',request.uid))
-    else localStorage.removeItem('fridge-rescue-demo-request')
+    else {localStorage.setItem('fridge-rescue-demo-join-requests',JSON.stringify(localRead('fridge-rescue-demo-join-requests',[]).filter(row=>row.fid!==request.fid||row.uid!==request.uid)));localStorage.setItem(localKey('owner-requests',request.fid),JSON.stringify(localRead(localKey('owner-requests',request.fid),[]).filter(row=>row.uid!==request.uid)))}
   }
   async pendingJoinRequests(fridgeId) {
-    if(!firebaseEnabled) return localRead('fridge-rescue-owner-requests',[]).filter(r=>r.status==='pending')
+    if(!firebaseEnabled) return localRead(localKey('owner-requests',fridgeId),[]).filter(r=>r.status==='pending')
     const snap=await getDocs(query(collection(db,'fridges',fridgeId,'joinRequests'),where('status','==','pending')))
     return snap.docs.map(d=>({fid:fridgeId,...d.data()}))
   }
@@ -97,47 +120,59 @@ export class FridgeRepository {
     return onSnapshot(q,snap=>onRequests(snap.docs.map(d=>({fid:fridgeId,...d.data()}))),onError)
   }
   async approveJoinRequest(request) {
-    if(!firebaseEnabled){const members=localRead('fridge-rescue-demo-members',[]);if(!members.some(member=>member.uid===request.uid))members.push({uid:request.uid,displayName:request.displayName,name:request.displayName,role:'member'});localStorage.setItem('fridge-rescue-demo-members',JSON.stringify(members));localStorage.setItem('fridge-rescue-owner-requests',JSON.stringify(localRead('fridge-rescue-owner-requests',[]).filter(row=>row.uid!==request.uid)));return}
+    if(!firebaseEnabled){const members=localRead(localKey('members',request.fid),[]);if(!members.some(member=>member.uid===request.uid))members.push({uid:request.uid,displayName:request.displayName,name:request.displayName,role:'member'});localStorage.setItem(localKey('members',request.fid),JSON.stringify(members));const memberships=localRead('fridge-rescue-demo-memberships',[]);if(!memberships.some(row=>row.uid===request.uid&&row.fid===request.fid))memberships.push({fid:request.fid,uid:request.uid,displayName:request.displayName,fridgeName:request.fridgeName||'함께하는 냉장고',role:'member',joinedAt:Date.now()});localStorage.setItem('fridge-rescue-demo-memberships',JSON.stringify(memberships));localStorage.setItem('fridge-rescue-demo-join-requests',JSON.stringify(localRead('fridge-rescue-demo-join-requests',[]).filter(row=>row.uid!==request.uid||row.fid!==request.fid)));localStorage.setItem(localKey('owner-requests',request.fid),JSON.stringify(localRead(localKey('owner-requests',request.fid),[]).filter(row=>row.uid!==request.uid)));return}
     const batch=writeBatch(db)
-    batch.set(doc(db,'fridges',request.fid,'members',request.uid),{uid:request.uid,displayName:request.displayName,role:'member',joinedAt:serverTimestamp()})
+    batch.set(doc(db,'fridges',request.fid,'members',request.uid),{uid:request.uid,displayName:request.displayName,fridgeName:request.fridgeName||'함께하는 냉장고',role:'member',joinedAt:serverTimestamp()})
     batch.delete(doc(db,'fridges',request.fid,'joinRequests',request.uid))
     await batch.commit()
   }
   async rejectJoinRequest(request) {
     if(firebaseEnabled) await updateDoc(doc(db,'fridges',request.fid,'joinRequests',request.uid),{status:'rejected'})
-    else {const all=localRead('fridge-rescue-owner-requests',[]);localStorage.setItem('fridge-rescue-owner-requests',JSON.stringify(all.map(r=>r.uid===request.uid?{...r,status:'rejected'}:r)));localStorage.setItem('fridge-rescue-demo-request',JSON.stringify({...request,status:'rejected'}))}
+    else {const update=row=>row.uid===request.uid&&row.fid===request.fid?{...row,status:'rejected'}:row;localStorage.setItem(localKey('owner-requests',request.fid),JSON.stringify(localRead(localKey('owner-requests',request.fid),[]).map(update)));localStorage.setItem('fridge-rescue-demo-join-requests',JSON.stringify(localRead('fridge-rescue-demo-join-requests',[]).map(update)))}
   }
   async removeMember(uid,fridgeId) {
     if(firebaseEnabled) await deleteDoc(doc(db,'fridges',fridgeId,'members',uid))
-    else localStorage.setItem('fridge-rescue-demo-members',JSON.stringify(localRead('fridge-rescue-demo-members',[]).filter(member=>member.uid!==uid)))
+    else localStorage.setItem(localKey('members',fridgeId),JSON.stringify(localRead(localKey('members',fridgeId),[]).filter(member=>member.uid!==uid)))
   }
   async leaveFridge(uid,fridgeId,role) {
     if(role==='owner') throw new Error('냉장고 주인은 탈퇴할 수 없어요. 대원을 내보낸 뒤 다시 시도해 주세요.')
     if(firebaseEnabled) await deleteDoc(doc(db,'fridges',fridgeId,'members',uid))
-    else localStorage.setItem('fridge-rescue-demo-member','left')
+    else {localStorage.setItem('fridge-rescue-demo-memberships',JSON.stringify(localRead('fridge-rescue-demo-memberships',[]).filter(row=>row.uid!==uid||row.fid!==fridgeId)));if(fridgeId==='demo')localStorage.setItem('fridge-rescue-demo-member','left')}
   }
   async members(fridgeId) {
-    if(!firebaseEnabled) return localRead('fridge-rescue-demo-members',[{uid:localStorage.getItem('fridge-rescue-user-id')||'demo-user',name:localStorage.getItem('fridge-rescue-user-name')||'나',displayName:localStorage.getItem('fridge-rescue-user-name')||'나',role:'owner'},{uid:'member',name:'준호',displayName:'준호',role:'member'}])
+    if(!firebaseEnabled) return localRead(localKey('members',fridgeId),fridgeId==='demo'?[{uid:localStorage.getItem('fridge-rescue-user-id')||'demo-user',name:localStorage.getItem('fridge-rescue-user-name')||'나',displayName:localStorage.getItem('fridge-rescue-user-name')||'나',role:'owner'},{uid:'member',name:'준호',displayName:'준호',role:'member'}]:[])
     const snap=await getDocs(collection(db,'fridges',fridgeId,'members'))
     return snap.docs.map(d=>({uid:d.id,...d.data(),name:d.data().displayName}))
   }
+  async updateMemberDisplayNames(uid,displayName) {
+    if(!firebaseEnabled)return
+    const snap=await getDocs(query(collectionGroup(db,'members'),where('uid','==',uid)))
+    if(snap.empty)return
+    const batch=writeBatch(db)
+    snap.docs.forEach(member=>batch.update(member.ref,{displayName}))
+    await batch.commit()
+  }
+  watchMembers(fridgeId,onMembers,onError) {
+    if(!firebaseEnabled)return()=>{}
+    return onSnapshot(collection(db,'fridges',fridgeId,'members'),snap=>onMembers(snap.docs.map(d=>({uid:d.id,...d.data(),name:d.data().displayName}))),onError)
+  }
   async activityList(fridgeId) {
-    if(!firebaseEnabled)return localRead('fridge-rescue-activities',[])
+    if(!firebaseEnabled)return localRead(localKey('activities',fridgeId),[])
     const snap=await getDocs(collection(db,'fridges',fridgeId,'activity'))
     return snap.docs.map(d=>({id:d.id,...d.data()}))
   }
   async shoppingList(fridgeId) {
-    if(!firebaseEnabled)return localRead('fridge-rescue-shopping',[])
+    if(!firebaseEnabled)return localRead(localKey('shopping',fridgeId),[])
     const snap=await getDocs(collection(db,'fridges',fridgeId,'shopping'))
     return snap.docs.map(d=>({id:d.id,...d.data()}))
   }
   async saveShopping(item,fridgeId) {
-    if(!firebaseEnabled){const list=localRead('fridge-rescue-shopping',[]),i=list.findIndex(x=>x.id===item.id);if(i<0)list.unshift(item);else list[i]=item;localStorage.setItem('fridge-rescue-shopping',JSON.stringify(list));return}
+    if(!firebaseEnabled){const key=localKey('shopping',fridgeId),list=localRead(key,[]),i=list.findIndex(x=>x.id===item.id);if(i<0)list.unshift(item);else list[i]=item;localStorage.setItem(key,JSON.stringify(list));return}
     await setDoc(doc(db,'fridges',fridgeId,'shopping',item.id),item)
   }
   async removeShopping(id,fridgeId) {
     if(firebaseEnabled)await deleteDoc(doc(db,'fridges',fridgeId,'shopping',id))
-    else localStorage.setItem('fridge-rescue-shopping',JSON.stringify(localRead('fridge-rescue-shopping',[]).filter(x=>x.id!==id)))
+    else localStorage.setItem(localKey('shopping',fridgeId),JSON.stringify(localRead(localKey('shopping',fridgeId),[]).filter(x=>x.id!==id)))
   }
   async removeCompletedShopping(items,fridgeId) { for(const item of items) await this.removeShopping(item.id,fridgeId) }
 }

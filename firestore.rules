@@ -8,6 +8,17 @@ service cloud.firestore {
     function owner(fid) {
       return member(fid) && get(/databases/$(database)/documents/fridges/$(fid)/members/$(request.auth.uid)).data.role == 'owner';
     }
+    function validItem(data) {
+      return data.keys().hasOnly(['name','category','qty','expiryDate','storage','zone','ownerId','ownerName','status','memo','createdAt','closedAt']) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 80 &&
+        data.category is string && data.category.size() <= 30 &&
+        data.qty is int && data.qty >= 1 &&
+        data.expiryDate is string && data.expiryDate.size() == 10 &&
+        data.storage in ['냉장','냉동','실온'] && data.zone in ['shared','personal'] &&
+        data.ownerId is string && data.ownerName is string && data.ownerName.size() <= 40 &&
+        data.status in ['보관','임박','만료','소비','폐기','나눔','구조'] &&
+        data.memo is string && data.memo.size() <= 500;
+    }
     match /users/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow create, update: if signedIn() && request.auth.uid == uid &&
@@ -29,10 +40,13 @@ service cloud.firestore {
       allow delete: if false;
       match /members/{uid} {
         allow read: if member(fid);
-        allow create: if signedIn() && request.resource.data.uid == uid && (
-          (uid == request.auth.uid && request.resource.data.role == 'owner' && getAfter(/databases/$(database)/documents/fridges/$(fid)).data.ownerId == request.auth.uid) || owner(fid)
-        );
-        allow update: if owner(fid) && request.resource.data.uid == uid && request.resource.data.role == resource.data.role;
+        allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid','displayName','fridgeName','role','joinedAt']) &&
+          request.resource.data.uid == uid && request.resource.data.displayName is string && request.resource.data.displayName.size() > 0 && request.resource.data.displayName.size() <= 30 &&
+          ((uid == request.auth.uid && request.resource.data.role == 'owner' && getAfter(/databases/$(database)/documents/fridges/$(fid)).data.ownerId == request.auth.uid) || (owner(fid) && request.resource.data.role == 'member'));
+        allow update: if signedIn() && request.auth.uid == uid && request.resource.data.keys().hasOnly(['uid','displayName','fridgeName','role','joinedAt']) &&
+          request.resource.data.uid == uid && request.resource.data.role == resource.data.role &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']) &&
+          request.resource.data.displayName is string && request.resource.data.displayName.size() > 0 && request.resource.data.displayName.size() <= 30;
         allow delete: if owner(fid) && uid != request.auth.uid || (signedIn() && uid == request.auth.uid && resource.data.role == 'member');
       }
       match /joinRequests/{uid} {
@@ -51,8 +65,13 @@ service cloud.firestore {
       }
       match /items/{iid} {
         allow read: if member(fid);
-        allow create: if member(fid) && request.resource.data.ownerId == request.auth.uid && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.qty is int && request.resource.data.qty >= 1;
-        allow update: if member(fid) && resource.data.status in ['보관','임박','만료'] && request.resource.data.status in ['보관','임박','만료','소비','폐기','나눔','구조'] && request.resource.data.ownerId == resource.data.ownerId && (resource.data.zone == 'shared' || resource.data.ownerId == request.auth.uid) && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.qty is int && request.resource.data.qty >= 1;
+        allow create: if member(fid) && request.resource.data.ownerId == request.auth.uid && validItem(request.resource.data);
+        allow update: if member(fid) && resource.data.status in ['보관','임박','만료'] &&
+          (resource.data.zone == 'shared' || resource.data.ownerId == request.auth.uid) &&
+          request.resource.data.ownerId == resource.data.ownerId && request.resource.data.zone == resource.data.zone &&
+          request.resource.data.category == resource.data.category && request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','qty','expiryDate','memo','status','closedAt']) &&
+          validItem(request.resource.data);
         allow delete: if false;
       }
       match /rescues/{rid} {
@@ -61,17 +80,27 @@ service cloud.firestore {
         allow update: if member(fid) &&
           get(/databases/$(database)/documents/fridges/$(fid)/items/$(resource.data.itemId)).data.ownerId == request.auth.uid &&
           resource.data.status == 'pending' && request.resource.data.status in ['approved','rejected'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
           request.resource.data.requesterId == resource.data.requesterId &&
           request.resource.data.itemId == resource.data.itemId &&
           request.resource.data.itemOwnerId == resource.data.itemOwnerId;
         allow delete: if false;
       }
       match /shopping/{sid} {
-        allow read, create, update, delete: if member(fid);
+        allow read, delete: if member(fid);
+        allow create: if member(fid) && request.resource.data.keys().hasOnly(['id','name','done','addedBy']) &&
+          request.resource.data.id == sid && request.resource.data.name is string && request.resource.data.name.size() > 0 &&
+          request.resource.data.name.size() <= 80 && request.resource.data.done is bool &&
+          request.resource.data.addedBy is string && request.resource.data.addedBy.size() <= 40;
+        allow update: if member(fid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','done']) &&
+          request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80 &&
+          request.resource.data.done is bool;
       }
       match /activity/{aid} {
         allow read: if member(fid);
-        allow create: if member(fid) && request.resource.data.actorId == request.auth.uid;
+        allow create: if member(fid) && request.resource.data.keys().hasOnly(['type','actorId','itemId','itemName','at']) &&
+          request.resource.data.actorId == request.auth.uid && request.resource.data.type is string &&
+          request.resource.data.itemName is string && request.resource.data.itemName.size() <= 80;
         allow update, delete: if false;
       }
     }
@@ -110,7 +139,8 @@ service cloud.firestore {
       }
       match /reports/{uid} {
         allow read: if signedIn() && (uid == request.auth.uid || get(/databases/$(database)/documents/posts/$(pid)).data.authorId == request.auth.uid);
-        allow create: if signedIn() && uid == request.auth.uid && request.resource.data.uid == request.auth.uid;
+        allow create: if signedIn() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['uid','reason','createdAt']) &&
+          request.resource.data.uid == request.auth.uid && request.resource.data.reason is string && request.resource.data.reason.size() <= 300;
         allow delete: if signedIn() && (uid == request.auth.uid || get(/databases/$(database)/documents/posts/$(pid)).data.authorId == request.auth.uid);
         allow update: if false;
       }
