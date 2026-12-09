@@ -19,7 +19,7 @@ export class ItemStatusCommand {
   async execute() {
     this.item.status=new ItemState(this.item.status).transition(this.next).value
     this.item.closedAt=Date.now()
-    await this.save(this.item)
+    await this.save(this.item,this.previous)
     this.undoDeadline=this.item.closedAt+60000
   }
   async undo() {
@@ -28,6 +28,6 @@ export class ItemStatusCommand {
     this.item.status=this.previous
     if(this.previousClosedAt===undefined)delete this.item.closedAt
     else this.item.closedAt=this.previousClosedAt
-    await this.save(this.item)
+    await this.save(this.item,this.previous)
   }
 }

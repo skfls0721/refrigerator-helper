@@ -246,7 +246,7 @@ export const useAppStore=defineStore('app',{
    }catch(error){this.notify(this.errorMessage(error,'이름을 저장하지 못했어요.'))}
   },
   async addItem(input){const item=await fridgeService.add(input,this.user,this.fridge.id);this.items=[item,...this.items.filter(row=>row.id!==item.id)];this.activity('item-added',item);return item},
-  async closeItem(item,status){const working={...item};await invoker.execute(new ItemStatusCommand(working,status,updated=>fridgeService.update(updated,this.fridge.id)));await this.load();this.activity(status,item)},
+  async closeItem(item,status){const working={...item},saveStatus=(updated,previousStatus)=>['소비','폐기','나눔','구조'].includes(updated.status)?fridgeService.close(updated,previousStatus,this.fridge.id):fridgeService.update(updated,this.fridge.id);await invoker.execute(new ItemStatusCommand(working,status,saveStatus));await this.load();this.activity(status,item)},
   async undoLast(){try{const undone=await invoker.undo();if(!undone)return this.notify('되돌릴 작업이 없어요.');await this.load();this.notify('마지막 상태 변경을 되돌렸어요.')}catch(error){this.notify(this.errorMessage(error,'되돌리기에 실패했어요.'))}},
   async updateItem(item){await fridgeService.update(item,this.fridge.id);await this.load();this.activity('수정',item)},
   activity(type,item){
