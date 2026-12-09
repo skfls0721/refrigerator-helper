@@ -35,7 +35,7 @@ async function applyCode(){if(busy.value)return;busy.value=true;await store.appl
 <template>
   <main class="fridges-page">
     <header class="fridges-header">
-      <RouterLink to="/fridges" class="community-brand"><span class="brand-mark small">🥬</span><span><b>냉장고 구조대</b><small>FRIDGE RESCUE</small></span></RouterLink>
+      <RouterLink to="/fridges" class="community-brand"><span class="brand-mark small">🧊</span><span><b>냉장고 구조대</b><small>FRIDGE RESCUE</small></span></RouterLink>
       <div class="fridges-header-actions">
         <RouterLink to="/community" class="community-home">냉털 광장 ↗</RouterLink>
         <span class="community-user">{{store.user?.displayName||'사용자'}}</span>

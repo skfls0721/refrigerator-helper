@@ -1,3 +1,5 @@
+import { createId } from './id'
+
 export const ITEM_STATUS = Object.freeze({ STORED: '보관', SOON: '임박', EXPIRED: '만료', CONSUMED: '소비', DISCARDED: '폐기', SHARED: '나눔', RESCUED: '구조' })
 const terminal = new Set(['소비','폐기','나눔','구조'])
 export class ItemState {
@@ -42,7 +44,7 @@ export class ItemBuilder {
   build() {
     const errors = new ValidationChain().validate(this.data)
     if (errors.length) throw new Error(errors[0])
-    return { id: this.data.id || crypto.randomUUID(), ...this.data }
+    return { id: this.data.id || createId(), ...this.data }
   }
 }
 export class ValidationChain {

@@ -9,6 +9,7 @@ import { FridgeRepository } from '../repositories/FridgeRepository'
 import { RescueRepository } from '../repositories/RescueRepository'
 import { CommandInvoker, ItemStatusCommand } from '../domain/commands'
 import { selectMembership } from '../domain/membership'
+import { createId } from '../domain/id'
 
 const itemRepo=new ItemRepository(), fridgeRepo=new FridgeRepository(), rescueRepo=new RescueRepository(), invoker=new CommandInvoker()
 const selectedFridgeKey='fridge-rescue-last-fridge'
@@ -227,11 +228,11 @@ export const useAppStore=defineStore('app',{
   async updateItem(item){await fridgeService.update(item,this.fridge.id);await this.load();this.activity('수정',item)},
   activity(type,item){
    const fid=this.fridge?.id;if(!fid)return
-   const entry={id:crypto.randomUUID(),type,itemName:item.name,actor:this.user?.displayName||'나',at:Date.now()};this.activities.unshift(entry);this.activities=this.activities.slice(0,30)
+   const entry={id:createId(),type,itemName:item.name,actor:this.user?.displayName||'나',at:Date.now()};this.activities.unshift(entry);this.activities=this.activities.slice(0,30)
    if(firebaseEnabled)activityRepository.add({type,actorId:this.user?.uid,itemId:item.id,itemName:item.name},fid).catch(error=>this.notify(this.errorMessage(error,'활동 기록 저장에 실패했어요.')))
    else localStorage.setItem(`fridge-rescue-activities-${fid}`,JSON.stringify(this.activities))
   },
-  async addShopping(name,id=crypto.randomUUID()){if(this.shoppingBusy)return;this.shoppingBusy=true;const item={id,name,done:false,addedBy:this.user?.displayName||'나'};try{await fridgeRepo.saveShopping(item,this.fridge.id);this.shopping=[item,...this.shopping.filter(row=>row.id!==id)]}catch(error){this.notifyWithRetry(this.errorMessage(error,'저장에 실패했어요.'),()=>this.addShopping(name,id).then(()=>this.notify('장보기 목록에 추가했어요.')));throw error}finally{this.shoppingBusy=false}},
+  async addShopping(name,id=createId()){if(this.shoppingBusy)return;this.shoppingBusy=true;const item={id,name,done:false,addedBy:this.user?.displayName||'나'};try{await fridgeRepo.saveShopping(item,this.fridge.id);this.shopping=[item,...this.shopping.filter(row=>row.id!==id)]}catch(error){this.notifyWithRetry(this.errorMessage(error,'저장에 실패했어요.'),()=>this.addShopping(name,id).then(()=>this.notify('장보기 목록에 추가했어요.')));throw error}finally{this.shoppingBusy=false}},
   async toggleShopping(item){if(this.shoppingBusy)return;this.shoppingBusy=true;const updated={...item,done:!item.done};try{await fridgeRepo.saveShopping(updated,this.fridge.id);Object.assign(item,updated)}catch(error){this.notifyWithRetry(this.errorMessage(error,'저장에 실패했어요.'),()=>this.toggleShopping(item))}finally{this.shoppingBusy=false}},
   async deleteShopping(item){if(this.shoppingBusy)return;this.shoppingBusy=true;try{await fridgeRepo.removeShopping(item.id,this.fridge.id);this.shopping=this.shopping.filter(row=>row.id!==item.id)}catch(error){this.notifyWithRetry(this.errorMessage(error,'삭제에 실패했어요.'),()=>this.deleteShopping(item))}finally{this.shoppingBusy=false}},
   async clearCompletedShopping(){if(this.shoppingBusy)return;this.shoppingBusy=true;const completed=this.shopping.filter(item=>item.done);try{await fridgeRepo.removeCompletedShopping(completed,this.fridge.id);this.shopping=this.shopping.filter(item=>!item.done)}catch(error){this.notifyWithRetry(this.errorMessage(error,'완료 항목을 정리하지 못했어요.'),()=>this.clearCompletedShopping())}finally{this.shoppingBusy=false}},
