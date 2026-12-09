@@ -20,7 +20,7 @@ router.beforeEach(async to=>{
  if(to.meta.public)return true
  const store=window.__appStore
  if(store&&!store.ready&&window.__authReady)await window.__authReady
- const logged=Boolean(store?.user)||Boolean(localStorage.getItem('fridge-rescue-user'))
+ const logged=Boolean(store?.user)
  if(!logged&&to.path!=='/login')return '/login'
  if(logged&&to.path==='/login')return '/fridges'
  if(to.params.fid&&!store?.memberships.some(row=>row.fid===to.params.fid))return '/fridges'

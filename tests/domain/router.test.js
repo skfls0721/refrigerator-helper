@@ -15,6 +15,12 @@ describe('직접 주소 입력과 공개 라우트 접근', () => {
     expect(router.currentRoute.value.path).toBe('/login')
   })
 
+  it('오래된 데모 로그인 정보가 남아 있어도 실제 로그인하지 않았다면 로그인 화면으로 이동한다', async () => {
+    localStorage.setItem('fridge-rescue-user', JSON.stringify({ uid: 'stale-demo-user' }))
+    await router.push('/fridges')
+    expect(router.currentRoute.value.path).toBe('/login')
+  })
+
   it('로그인 전에도 공개 광장과 존재하지 않는 주소를 볼 수 있다', async () => {
     await router.push('/community')
     expect(router.currentRoute.value.path).toBe('/community')

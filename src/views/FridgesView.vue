@@ -41,7 +41,7 @@ async function applyCode(){if(busy.value)return;busy.value=true;await store.appl
         <template v-if="store.user">
           <button class="button ghost app-logout" type="button" @click="store.logout">로그아웃</button>
         </template>
-        <RouterLink v-else to="/login" class="button ghost app-login">로그인</RouterLink>
+        <RouterLink v-else to="/login" class="button primary app-login">로그인</RouterLink>
       </div>
     </header>
 
