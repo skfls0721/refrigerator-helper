@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const session=vi.hoisted(()=>({onUser:null,rowsByUid:{},requestsByUid:{}}))
+const session=vi.hoisted(()=>({onUser:null,rowsByUid:{},requestsByUid:{},profileGates:{}}))
 
 vi.mock('../../src/firebase',()=>({firebaseEnabled:true,demoEnabled:false}))
 vi.mock('../../src/repositories/AuthRepository',()=>({authRepository:{
@@ -18,7 +18,7 @@ vi.mock('../../src/repositories/ItemRepository',()=>({ItemRepository:class {
  watch=vi.fn(()=>vi.fn())
 }}))
 vi.mock('../../src/repositories/FridgeRepository',()=>({FridgeRepository:class {
- ensureUserProfile=vi.fn(async()=>{})
+ ensureUserProfile=vi.fn(async user=>session.profileGates?.[user.uid]?.promise)
  findMemberships=vi.fn(async uid=>session.rowsByUid[uid]||[])
  findJoinRequests=vi.fn(async uid=>session.requestsByUid[uid]||[])
  watchMemberships=vi.fn(()=>vi.fn())
@@ -38,7 +38,7 @@ vi.mock('../../src/domain/events',()=>({fridgeEvents:{subscribe:vi.fn(()=>vi.fn(
 describe('로그인 세션별 냉장고 소속 복원',()=>{
  beforeEach(()=>{
   localStorage.clear()
-  session.onUser=null;session.rowsByUid={};session.requestsByUid={}
+  session.onUser=null;session.rowsByUid={};session.requestsByUid={};session.profileGates={}
   setActivePinia(createPinia())
   vi.resetModules()
  })
@@ -75,5 +75,23 @@ describe('로그인 세션별 냉장고 소속 복원',()=>{
    const override=config.fieldOverrides.find(row=>row.collectionGroup===collectionGroup&&row.fieldPath==='uid')
    expect(override.indexes.map(index=>index.queryScope).sort()).toEqual(['COLLECTION','COLLECTION_GROUP'])
   }
+ })
+
+ it('이전 계정의 늦은 프로필 응답이 새 계정의 상태를 덮지 않는다',async()=>{
+  let finishAliceProfile
+  session.profileGates.alice={promise:new Promise(resolve=>{finishAliceProfile=resolve})}
+  session.rowsByUid={alice:[{fid:'alice-fridge',uid:'alice'}],bob:[]}
+  const {useAppStore}=await import('../../src/stores/app')
+  const store=useAppStore()
+  const initializing=store.init()
+  const aliceLogin=session.onUser({uid:'alice',displayName:'Alice'})
+  await session.onUser({uid:'bob',displayName:'Bob'})
+  await initializing
+  finishAliceProfile()
+  await aliceLogin
+
+  expect(store.user.uid).toBe('bob')
+  expect(store.memberships).toEqual([])
+  expect(store.ready).toBe(true)
  })
 })

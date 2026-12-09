@@ -72,7 +72,7 @@ export const useAppStore=defineStore('app',{
       this.membershipUnsubscribe=fridgeRepo.watchMemberships(user.uid,rows=>{if(this.user?.uid===user.uid)this.receiveMemberships(rows)},error=>this.notify(this.errorMessage(error,'소속 정보를 불러오지 못했어요.')))
       this.joinRequestUnsubscribe=fridgeRepo.watchJoinRequests(user.uid,rows=>{if(this.user?.uid===user.uid)this.receiveJoinRequests(rows)},error=>this.notify(this.errorMessage(error,'가입 신청을 불러오지 못했어요.')))
      }catch(error){if(generation===authGeneration){this.membershipStatus='error';this.membershipError=this.errorMessage(error,'소속 냉장고를 불러오지 못했어요.');this.notify(this.membershipError)}}
-     finally{if(generation===authGeneration)this.ready=true;if(firstAuth){firstAuth=false;resolveFirstAuth()}}
+     finally{if(generation===authGeneration){this.ready=true;if(firstAuth){firstAuth=false;resolveFirstAuth()}}}
     },error=>{this.ready=true;this.membershipStatus='error';this.membershipError=this.errorMessage(error,'로그인 상태를 확인하지 못했어요.');this.notify(this.membershipError);if(firstAuth){firstAuth=false;resolveFirstAuth()}})
     return appInitialization
    }
