@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAppStore } from './stores/app'
 import { useRouter } from 'vue-router'
 import NotificationCenter from './components/NotificationCenter.vue'
+import InviteCodeDialog from './components/InviteCodeDialog.vue'
 import { demoEnabled, firebaseConfigurationError } from './firebase'
 const store=useAppStore(), router=useRouter(), online=ref(navigator.onLine)
 const setOnline=()=>{online.value=navigator.onLine}
@@ -38,6 +39,7 @@ watch(()=>[store.ready,store.user?.uid,store.membershipStatus,store.selectedFrid
   </main>
   <template v-else>
     <RouterView/>
+    <InviteCodeDialog/>
     <NotificationCenter v-if="store.notificationsOpen" :notifications="store.notifications" @close="store.notificationsOpen=false" @open="openNotification"/>
     <div v-if="!online" class="offline-banner" role="status">인터넷 연결이 끊겼어요. 연결을 확인한 뒤 다시 시도해 주세요.<button @click="retry">다시 불러오기</button></div>
     <div v-if="store.toast" class="toast">{{store.toast}} <button v-if="store.retryAvailable" class="toast-retry" @click="store.retryLast">다시 시도</button><button v-if="store.toast.includes('처리했어요')" class="toast-undo" @click="store.undoLast">되돌리기</button></div>

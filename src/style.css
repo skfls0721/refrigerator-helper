@@ -66,3 +66,15 @@
 .recipe-dialog ol li b{display:grid;width:23px;height:23px;flex:none;place-items:center;border-radius:50%;background:#edf5eb;color:#477353;font-size:11px}
 .recipe-dialog-done{display:block;min-width:110px;margin:22px 0 0 auto}
 @media(max-width:650px){.recipe-dialog{padding:21px;border-radius:17px}.recipe-dialog-heading h2{font-size:19px}}
+.invite-dialog-backdrop{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;background:#17231dcc;backdrop-filter:blur(4px)}
+.invite-dialog{width:min(440px,100%);padding:28px;border:1px solid #e7ece4;border-radius:20px;background:#fff;color:var(--ink);box-shadow:0 24px 80px #17231d55}
+.invite-dialog-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.invite-dialog-heading h2{margin:8px 0 0;font-size:22px;letter-spacing:-.6px}
+.invite-dialog-close{width:36px;height:36px;flex:none;border:1px solid var(--line);border-radius:50%;background:#f7f8f4;color:#5b6d5e;font-size:24px;line-height:1}
+.invite-dialog-description{margin:16px 0 20px;color:#7e8a80;font-size:12px;line-height:1.7}
+.invite-code-display{display:grid;min-height:86px;place-items:center;padding:16px;border:1px dashed #b9cdb7;border-radius:12px;background:#f7faf5;color:#738376;text-align:center;font-size:12px}
+.invite-code-value{color:#3d7356;font-size:30px;font-weight:800;letter-spacing:7px}
+.invite-copy-success,.invite-copy-error{min-height:16px;margin:10px 0 0;font-size:11px}
+.invite-copy-success{color:#3d7356}.invite-copy-error{color:#bb6c5e}
+.invite-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+@media(max-width:560px){.invite-dialog{padding:22px 18px;border-radius:17px}.invite-dialog-heading h2{font-size:19px}.invite-code-value{font-size:25px;letter-spacing:5px}.invite-dialog-actions .button{flex:1;padding:0 9px;font-size:10px}}
