@@ -1,4 +1,4 @@
-import { collection, doc, getDocs, setDoc, runTransaction, serverTimestamp, writeBatch, onSnapshot } from 'firebase/firestore'
+import { collection, doc, getDocs, setDoc, serverTimestamp, writeBatch, onSnapshot } from 'firebase/firestore'
 import { db, firebaseEnabled } from '../firebase'
 export class RescueRepository {
  key(fridgeId){return`fridge-rescue-requests-${fridgeId}`}
@@ -8,7 +8,12 @@ export class RescueRepository {
   const key=this.key(fridgeId)
   if(!firebaseEnabled){const all=JSON.parse(localStorage.getItem(key)||'[]'),existing=all.find(x=>x.itemId===request.itemId);if(existing?.status==='pending')throw new Error('이미 진행 중인 구조 요청이 있어요.');localStorage.setItem(key,JSON.stringify([request,...all.filter(x=>x.itemId!==request.itemId)]));if(completeItem&&completedItem){const itemKey=`fridge-rescue-items-${fridgeId}`,items=JSON.parse(localStorage.getItem(itemKey)||'[]');localStorage.setItem(itemKey,JSON.stringify(items.map(item=>item.id===request.itemId?{...item,status:'구조',closedAt:Date.now()}:item)))}return}
   const ref=doc(db,'fridges',fridgeId,'rescues',request.itemId),itemRef=doc(db,'fridges',fridgeId,'items',request.itemId)
-  await runTransaction(db,async tx=>{const current=await tx.get(ref);if(current.exists()&&current.data().status==='pending')throw new Error('이미 진행 중인 구조 요청이 있어요.');if(completeItem){const item=await tx.get(itemRef);if(!item.exists()||!['보관','임박','만료'].includes(item.data().status))throw new Error('이미 처리된 식재료예요.');tx.update(itemRef,{status:'구조',closedAt:Date.now()})}tx.set(ref,{...request,id:request.itemId,createdAt:serverTimestamp()})})
+  const {saving,...savedRequest}=request
+  const data={...savedRequest,id:request.itemId,createdAt:serverTimestamp()}
+  if(completeItem){const batch=writeBatch(db);batch.set(ref,data);batch.update(itemRef,{status:'구조',closedAt:Date.now()});await batch.commit();return}
+  // Rules validate current status and membership atomically, so a direct write
+  // avoids the extra read round trip of a transaction while still rejecting duplicates.
+  await setDoc(ref,data)
  }
  async resolve(request,approved,fridgeId,item=null){
   const status=approved?'approved':'rejected',key=this.key(fridgeId)
