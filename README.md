@@ -137,7 +137,4 @@ npx firebase deploy --only firestore:rules,firestore:indexes --project refrigera
 
 ## AI 활용
 
-- **OpenAI Codex**: 기능 구현과 리팩터링, 테스트 작성, 오류 원인 분석, README·보고서 정리를 보조했습니다.
-- **Anthropic Claude**: 요구사항 정리, 설계 대안 검토, 코드·Rules 검토와 보고서 문장 다듬기를 보조했습니다.
-
-요구사항과 우선순위, 최종 적용 여부는 제작자가 결정했습니다. AI가 제안한 변경은 코드를 확인하고 단위 테스트, Firestore Rules Emulator 테스트, 프로덕션 빌드로 검증했습니다.
+기능 브랜치와 Pull Request로 개발했고(`feature/join-approval`, `fix/community-popular-feed`, `feat/multi-fridge-membership`, `fix/valid-rules-test-invite-code` 등), CI에서 단위 테스트·Rules 테스트·빌드를 실행합니다. 코드 작성과 리팩터링, 테스트 작성에는 OpenAI Codex를, 설계·검토·문서 정리에는 Anthropic Claude를 보조로 사용했습니다. 요구사항과 우선순위 결정, 화면 점검, Firebase 배포와 테스트 실행은 직접 수행했습니다. 가입 승인 흐름의 화면 구성은 이전 과제 저장소 `study-recruitment-management`를 참고했습니다.
