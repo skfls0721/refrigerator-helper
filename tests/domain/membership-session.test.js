@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const session=vi.hoisted(()=>({onUser:null,rowsByUid:{},requestsByUid:{},profileGates:{}}))
+const session=vi.hoisted(()=>({onUser:null,rowsByUid:{},requestsByUid:{},profileGates:{},calls:[]}))
 
 vi.mock('../../src/firebase',()=>({firebaseEnabled:true,demoEnabled:false}))
 vi.mock('../../src/repositories/AuthRepository',()=>({authRepository:{
@@ -12,10 +12,10 @@ vi.mock('../../src/repositories/AuthRepository',()=>({authRepository:{
 }}))
 vi.mock('../../src/repositories/ActivityRepository',()=>({activityRepository:{add:vi.fn(async()=>{})}}))
 vi.mock('../../src/services/FridgeService',()=>({fridgeService:{
- list:vi.fn(async()=>[]),
+ list:vi.fn(async()=>{session.calls.push('item-list');return[]}),
 }}))
 vi.mock('../../src/repositories/ItemRepository',()=>({ItemRepository:class {
- watch=vi.fn(()=>vi.fn())
+ watch=vi.fn((_fid,onItems)=>{session.calls.push('item-watch');onItems([]);return vi.fn()})
 }}))
 vi.mock('../../src/repositories/FridgeRepository',()=>({FridgeRepository:class {
  ensureUserProfile=vi.fn(async user=>session.profileGates?.[user.uid]?.promise)
@@ -23,11 +23,11 @@ vi.mock('../../src/repositories/FridgeRepository',()=>({FridgeRepository:class {
  findJoinRequests=vi.fn(async uid=>session.requestsByUid[uid]||[])
  watchMemberships=vi.fn(()=>vi.fn())
  watchJoinRequests=vi.fn(()=>vi.fn())
- members=vi.fn(async()=>[])
- watchMembers=vi.fn(()=>vi.fn())
- watchPendingJoinRequests=vi.fn(()=>vi.fn())
- shoppingList=vi.fn(async()=>[])
- activityList=vi.fn(async()=>[])
+ members=vi.fn(async()=>{session.calls.push('members-read');return[]})
+ watchMembers=vi.fn((_fid,onRows)=>{session.calls.push('members-watch');onRows([]);return vi.fn()})
+ watchPendingJoinRequests=vi.fn((_fid,onRows)=>{session.calls.push('join-watch');onRows([]);return vi.fn()})
+ shoppingList=vi.fn(async()=>{session.calls.push('shopping-read');return[]})
+ activityList=vi.fn(async()=>{session.calls.push('activity-read');return[]})
 }}))
 vi.mock('../../src/repositories/RescueRepository',()=>({RescueRepository:class {
  list=vi.fn(async()=>[])
@@ -38,7 +38,7 @@ vi.mock('../../src/domain/events',()=>({fridgeEvents:{subscribe:vi.fn(()=>vi.fn(
 describe('로그인 세션별 냉장고 소속 복원',()=>{
  beforeEach(()=>{
   localStorage.clear()
-  session.onUser=null;session.rowsByUid={};session.requestsByUid={};session.profileGates={}
+  session.onUser=null;session.rowsByUid={};session.requestsByUid={};session.profileGates={};session.calls=[]
   setActivePinia(createPinia())
   vi.resetModules()
  })
@@ -93,5 +93,20 @@ describe('로그인 세션별 냉장고 소속 복원',()=>{
   expect(store.user.uid).toBe('bob')
   expect(store.memberships).toEqual([])
   expect(store.ready).toBe(true)
+ })
+
+ it('Firebase 냉장고 선택은 전체 재조회와 구성원 중복 조회 전에 실시간 구독을 연다',async()=>{
+  session.rowsByUid={alice:[{fid:'fridge-a',uid:'alice',role:'owner',fridgeName:'A'},{fid:'fridge-b',uid:'alice',role:'member',fridgeName:'B'}]}
+  const {useAppStore}=await import('../../src/stores/app')
+  const store=useAppStore()
+  const initializing=store.init()
+  await session.onUser({uid:'alice',email:'alice@example.test',displayName:'Alice'})
+  await initializing
+  session.calls=[]
+
+  await store.selectFridge('fridge-a')
+
+  expect(session.calls).toEqual(['members-watch','join-watch','item-watch','shopping-read','activity-read'])
+  expect(store.fridgeLoading).toBe(false)
  })
 })

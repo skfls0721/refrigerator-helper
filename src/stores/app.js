@@ -16,6 +16,7 @@ const selectedFridgeKey='fridge-rescue-last-fridge'
 let appInitialization=null
 let retryOperation=null
 let toastTimer=null
+const extrasLoads=new Map()
 const selectedFridgeStorageKey=uid=>`${selectedFridgeKey}:${uid}`
 const sample=user=>[
  {id:'sample-1',name:'대파',category:'채소',qty:2,expiryDate:new Date(Date.now()+86400000).toISOString().slice(0,10),storage:'냉장',zone:'shared',ownerId:user.uid,ownerName:user.displayName,status:'보관',memo:'송송 썰어 냉동해도 좋아요',createdAt:Date.now()},
@@ -38,7 +39,7 @@ export const useAppStore=defineStore('app',{
   notifications:s=>{
    const rows=[]
    for(const request of s.myJoinRequests.filter(row=>['pending','rejected'].includes(row.status)))rows.push({id:`join-self-${request.fid}`,fid:request.fid,title:request.status==='pending'?'가입 신청 승인 대기 중':'가입 신청이 거절됐어요',detail:request.fridgeName||'초대받은 냉장고',at:request.requestedAt,target:'/fridges'})
-   for(const request of s.joinRequests.filter(row=>row.status==='pending'))rows.push({id:`join-owner-${request.uid}`,fid:s.selectedFridgeId,title:`${request.displayName}님의 가입 신청`,detail:'확인 후 승인 또는 거절해 주세요.',at:request.requestedAt,target:`/fridge/${s.selectedFridgeId}/rescue`})
+   for(const request of s.joinRequests.filter(row=>row.status==='pending'))rows.push({id:`join-owner-${request.uid}`,fid:s.selectedFridgeId,title:`${request.displayName}님의 가입 신청`,detail:'확인 후 승인 또는 거절해 주세요.',at:request.requestedAt,target:`/fridge/${s.selectedFridgeId}/team`})
    for(const request of s.requests){
     if(request.itemOwnerId===s.user?.uid&&request.status==='pending')rows.push({id:`rescue-in-${request.itemId}`,fid:s.selectedFridgeId,title:`${request.itemName} 구조 요청`,detail:`${request.requester||'구성원'}님이 구조를 요청했어요.`,at:request.createdAt,target:`/fridge/${s.selectedFridgeId}/rescue`})
     else if(request.requesterId===s.user?.uid&&['approved','rejected'].includes(request.status))rows.push({id:`rescue-out-${request.itemId}`,fid:s.selectedFridgeId,title:request.status==='approved'?'구조 요청이 승인됐어요':'구조 요청이 거절됐어요',detail:request.itemName||'식재료',at:request.createdAt,target:`/fridge/${s.selectedFridgeId}/rescue`})
@@ -52,7 +53,7 @@ export const useAppStore=defineStore('app',{
    let resolveFirstAuth
    appInitialization=new Promise(resolve=>{resolveFirstAuth=resolve})
    if(this.eventUnsubscribe)this.eventUnsubscribe()
-   this.eventUnsubscribe=fridgeEvents.subscribe(()=>this.load())
+   this.eventUnsubscribe=fridgeEvents.subscribe(()=>this.refresh())
    if(firebaseEnabled){
     let firstAuth=true
     let authGeneration=0
@@ -152,13 +153,17 @@ export const useAppStore=defineStore('app',{
    this.stopFridgeWatchers()
    this.members=[];this.items=[];this.shopping=[];this.requests=[];this.activities=[];this.joinRequests=[];this.rescueBusyIds=[];this.inviteCode='';this.inviteCodeError='';this.inviteDialogOpen=false
    const selectedId=fid
-   await this.load(selectedId)
-   if(this.selectedFridgeId!==selectedId)return
-   this.members=await fridgeRepo.members(selectedId)
-   this.membersUnsubscribe=fridgeRepo.watchMembers(selectedId,rows=>{if(this.selectedFridgeId===selectedId)this.members=rows},error=>this.notify(this.errorMessage(error,'구성원 목록을 실시간으로 동기화하지 못했어요.')))
-   if(this.membership?.role==='owner')this.ownerRequestsUnsubscribe=fridgeRepo.watchPendingJoinRequests(selectedId,rows=>{if(this.selectedFridgeId===selectedId)this.joinRequests=rows},error=>this.notify(this.errorMessage(error,'신청 목록을 불러오지 못했어요.')))
-   this.unsubscribe=itemRepo.watch(selectedId,rows=>{if(this.selectedFridgeId===selectedId)this.items=rows},error=>this.notify(this.errorMessage(error,'실시간 동기화에 실패했어요.')))
-   this.rescueUnsubscribe=rescueRepo.watch(selectedId,rows=>{if(this.selectedFridgeId===selectedId)this.requests=rows},error=>this.notify(this.errorMessage(error,'구조 요청을 실시간으로 동기화하지 못했어요.')))
+   if(!firebaseEnabled){
+    await this.load(selectedId)
+    if(this.selectedFridgeId!==selectedId)return
+    this.members=await fridgeRepo.members(selectedId)
+   }else this.fridgeLoading=true
+   const guard=fn=>rows=>{if(this.selectedFridgeId===selectedId)fn(rows)}
+   this.membersUnsubscribe=fridgeRepo.watchMembers(selectedId,guard(rows=>{this.members=rows}),error=>this.notify(this.errorMessage(error,'구성원 목록을 실시간으로 동기화하지 못했어요.')))
+   if(this.membership?.role==='owner')this.ownerRequestsUnsubscribe=fridgeRepo.watchPendingJoinRequests(selectedId,guard(rows=>{this.joinRequests=rows}),error=>this.notify(this.errorMessage(error,'신청 목록을 불러오지 못했어요.')))
+   this.unsubscribe=itemRepo.watch(selectedId,guard(rows=>{this.items=rows;this.fridgeLoading=false}),error=>{if(this.selectedFridgeId===selectedId)this.fridgeLoading=false;this.notify(this.errorMessage(error,'실시간 동기화에 실패했어요.'))})
+   this.rescueUnsubscribe=rescueRepo.watch(selectedId,guard(rows=>{this.requests=rows}),error=>this.notify(this.errorMessage(error,'구조 요청을 실시간으로 동기화하지 못했어요.')))
+   if(firebaseEnabled)this.loadExtras(selectedId)
   },
   async login(email,password){
    if(firebaseEnabled){await authRepository.login(email,password);return}
@@ -202,6 +207,21 @@ export const useAppStore=defineStore('app',{
    }catch(error){this.notifyWithRetry(this.errorMessage(error,'데이터를 불러오지 못했어요.'),()=>this.load(fid))}
    finally{if(this.selectedFridgeId===fid)this.fridgeLoading=false}
   },
+  async loadExtras(fid=this.fridge?.id){
+   if(!this.user||!fid||!this.memberships.some(row=>row.fid===fid))return
+   if(extrasLoads.has(fid))return extrasLoads.get(fid)
+   const loading=(async()=>{
+    try{
+     const [shopping,activities]=await Promise.all([fridgeRepo.shoppingList(fid),fridgeRepo.activityList(fid)])
+     if(this.selectedFridgeId!==fid)return
+     this.shopping=shopping;this.activities=activities
+    }catch(error){this.notifyWithRetry(this.errorMessage(error,'데이터를 불러오지 못했어요.'),()=>this.loadExtras(fid))}
+    finally{extrasLoads.delete(fid)}
+   })()
+   extrasLoads.set(fid,loading)
+   return loading
+  },
+  refresh(fid=this.fridge?.id){return firebaseEnabled?this.loadExtras(fid):this.load(fid)},
   async createFridge(name){
    if(!this.user){this.notify('로그인해 주세요.');return false}
    try{const membership=await fridgeRepo.createFridge(this.user,name);this.memberships=[...this.memberships,membership];await this.selectFridge(membership.fid);this.notify('냉장고를 만들었어요!');return true}
@@ -267,16 +287,16 @@ export const useAppStore=defineStore('app',{
    }catch(error){this.notify(this.errorMessage(error,'이름을 저장하지 못했어요.'))}
   },
   async addItem(input){const item=await fridgeService.add(input,this.user,this.fridge.id);this.items=[item,...this.items.filter(row=>row.id!==item.id)];this.activity('item-added',item);return item},
-  async closeItem(item,status){const working={...item},saveStatus=(updated,previousStatus)=>['소비','폐기','나눔','구조'].includes(updated.status)?fridgeService.close(updated,previousStatus,this.fridge.id):fridgeService.update(updated,this.fridge.id);await invoker.execute(new ItemStatusCommand(working,status,saveStatus));await this.load();this.activity(status,item)},
-  async undoLast(){try{const undone=await invoker.undo();if(!undone)return this.notify('되돌릴 작업이 없어요.');await this.load();this.notify('마지막 상태 변경을 되돌렸어요.')}catch(error){this.notify(this.errorMessage(error,'되돌리기에 실패했어요.'))}},
-  async updateItem(item){await fridgeService.update(item,this.fridge.id);await this.load();this.activity('수정',item)},
+  async closeItem(item,status){const working={...item},saveStatus=(updated,previousStatus)=>['소비','폐기','나눔','구조'].includes(updated.status)?fridgeService.close(updated,previousStatus,this.fridge.id):fridgeService.update(updated,this.fridge.id);await invoker.execute(new ItemStatusCommand(working,status,saveStatus));await this.refresh();this.activity(status,item)},
+  async undoLast(){try{const undone=await invoker.undo();if(!undone)return this.notify('되돌릴 작업이 없어요.');await this.refresh();this.notify('마지막 상태 변경을 되돌렸어요.')}catch(error){this.notify(this.errorMessage(error,'되돌리기에 실패했어요.'))}},
+  async updateItem(item){await fridgeService.update(item,this.fridge.id);await this.refresh();this.activity('수정',item)},
   activity(type,item){
    const fid=this.fridge?.id;if(!fid)return
    const entry={id:createId(),type,itemName:item.name,actor:this.user?.displayName||'나',at:Date.now()};this.activities.unshift(entry);this.activities=this.activities.slice(0,30)
    if(firebaseEnabled)activityRepository.add({type,actorId:this.user?.uid,itemId:item.id,itemName:item.name},fid).catch(error=>this.notify(this.errorMessage(error,'활동 기록 저장에 실패했어요.')))
    else localStorage.setItem(`fridge-rescue-activities-${fid}`,JSON.stringify(this.activities))
   },
-  async addShopping(name,id=createId()){if(this.shoppingBusy)return;this.shoppingBusy=true;const item={id,name,done:false,addedBy:this.user?.displayName||'나'};try{await fridgeRepo.saveShopping(item,this.fridge.id);this.shopping=[item,...this.shopping.filter(row=>row.id!==id)]}catch(error){this.notifyWithRetry(this.errorMessage(error,'저장에 실패했어요.'),()=>this.addShopping(name,id).then(()=>this.notify('장보기 목록에 추가했어요.')));throw error}finally{this.shoppingBusy=false}},
+  async addShopping(name,id=createId()){if(!this.fridge)return;const item={id,name,done:false,addedBy:this.user?.displayName||'나'},before=this.shopping;this.shopping=[item,...before.filter(row=>row.id!==id)];try{await fridgeRepo.saveShopping(item,this.fridge.id)}catch(error){this.shopping=before;this.notifyWithRetry(this.errorMessage(error,'저장에 실패했어요.'),()=>this.addShopping(name,id).then(()=>this.notify('장보기 목록에 추가했어요.')));throw error}},
   async toggleShopping(item){if(this.shoppingBusy)return;this.shoppingBusy=true;const updated={...item,done:!item.done};try{await fridgeRepo.saveShopping(updated,this.fridge.id);Object.assign(item,updated)}catch(error){this.notifyWithRetry(this.errorMessage(error,'저장에 실패했어요.'),()=>this.toggleShopping(item))}finally{this.shoppingBusy=false}},
   async deleteShopping(item){if(this.shoppingBusy)return;this.shoppingBusy=true;try{await fridgeRepo.removeShopping(item.id,this.fridge.id);this.shopping=this.shopping.filter(row=>row.id!==item.id)}catch(error){this.notifyWithRetry(this.errorMessage(error,'삭제에 실패했어요.'),()=>this.deleteShopping(item))}finally{this.shoppingBusy=false}},
   async clearCompletedShopping(){if(this.shoppingBusy)return;this.shoppingBusy=true;const completed=this.shopping.filter(item=>item.done);try{await fridgeRepo.removeCompletedShopping(completed,this.fridge.id);this.shopping=this.shopping.filter(item=>!item.done)}catch(error){this.notifyWithRetry(this.errorMessage(error,'완료 항목을 정리하지 못했어요.'),()=>this.clearCompletedShopping())}finally{this.shoppingBusy=false}},

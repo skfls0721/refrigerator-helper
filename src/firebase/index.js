@@ -1,6 +1,6 @@
 import { initializeApp, getApps } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
+import { getFirestore, initializeFirestore } from 'firebase/firestore'
 
 // Singleton: one Firebase app, Auth and Firestore instance per browser runtime.
 const config = {
@@ -23,4 +23,8 @@ export const demoEnabled = shouldUseDemoMode({
 export const firebaseConfigurationError = !firebaseEnabled && !demoEnabled
 export const app = firebaseEnabled ? (getApps()[0] || initializeApp(config)) : null
 export const auth = app ? getAuth(app) : null
-export const db = app ? getFirestore(app) : null
+function createFirestore(appInstance) {
+  try { return initializeFirestore(appInstance,{experimentalAutoDetectLongPolling:true}) }
+  catch { return getFirestore(appInstance) }
+}
+export const db = app ? createFirestore(app) : null

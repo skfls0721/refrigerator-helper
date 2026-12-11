@@ -97,12 +97,20 @@ export class FridgeRepository {
     const inviteSnap=await getDoc(doc(db,'inviteCodes',normalized))
     if(!inviteSnap.exists()) throw new Error('초대 코드를 확인해 주세요.')
     const invite=inviteSnap.data(), requestRef=doc(db,'fridges',invite.fridgeId,'joinRequests',user.uid)
-    const existing=await getDoc(requestRef)
-    if(existing.exists()&&existing.data().status==='pending') throw new Error('이미 가입 신청을 보냈어요.')
     // A prospective member cannot read their members/{uid} document before
     // approval. Let the joinRequests create rule reject existing members.
     const request={uid:user.uid,displayName:user.displayName||'사용자',code:normalized,fridgeName:invite.fridgeName,status:'pending',requestedAt:serverTimestamp()}
-    await setDoc(requestRef,request)
+    // The rules reject duplicate pending requests. Avoid an extra serial read
+    // on the normal path; only inspect the document after a permission error
+    // so duplicate submissions still get a useful message.
+    try { await setDoc(requestRef,request) }
+    catch(error) {
+      if(error?.code==='permission-denied') {
+        const existing=await getDoc(requestRef)
+        if(existing.exists()&&existing.data().status==='pending') throw new Error('이미 가입 신청을 보냈어요.')
+      }
+      throw error
+    }
     return {fid:invite.fridgeId,fridgeName:invite.fridgeName,...request,requestedAt:Date.now()}
   }
   async cancelJoinRequest(request) {

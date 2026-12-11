@@ -53,7 +53,6 @@ describe('Firebase 냉장고 가입 신청', () => {
     expect(request).toMatchObject({ fid: 'fridge-1', uid: 'applicant', status: 'pending' })
     expect(firestore.getDoc.mock.calls.map(([reference]) => reference.path)).toEqual([
       'inviteCodes/ABC234',
-      'fridges/fridge-1/joinRequests/applicant',
     ])
     expect(firestore.setDoc).toHaveBeenCalledWith(
       { path: 'fridges/fridge-1/joinRequests/applicant' },

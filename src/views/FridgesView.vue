@@ -25,9 +25,16 @@ watch(membershipKey,async()=>{
 },{immediate:true})
 
 async function openFridge(membership){
- try{await store.selectFridge(membership.fid);await router.push(`/fridge/${membership.fid}/overview`)}
+ try{const opening=store.selectFridge(membership.fid);await router.push(`/fridge/${membership.fid}/overview`);await opening}
  catch(error){store.notify(store.errorMessage(error,'이 냉장고를 열 수 없어요.'))}
 }
+
+watch(()=>[store.membershipStatus,store.selectedFridgeId],async([status,fid],[previousStatus])=>{
+ if(status==='member'&&previousStatus==='pending'&&fid&&router.currentRoute.value.path==='/fridges'){
+  try{const opening=store.selectFridge(fid);await router.push(`/fridge/${fid}/overview`);await opening}
+  catch(error){store.notify(store.errorMessage(error,'승인된 냉장고를 열지 못했어요.'))}
+ }
+})
 async function createFridge(){if(busy.value)return;busy.value=true;try{const created=await store.createFridge(name.value);if(created&&store.fridge)await router.push(`/fridge/${store.fridge.id}/overview`)}finally{busy.value=false}}
 async function applyCode(){if(busy.value)return;busy.value=true;try{const submitted=await store.applyInviteCode(code.value);if(submitted)code.value=''}finally{busy.value=false}}
 </script>
@@ -82,7 +89,7 @@ async function applyCode(){if(busy.value)return;busy.value=true;try{const submit
           </article>
           <article class="panel onboarding-card fridge-action-card">
             <span>✉️</span><h2>초대 코드로 신청하기</h2><p>주인의 승인을 받으면 해당 냉장고에 참여할 수 있어요.</p>
-            <form class="onboarding-form" @submit.prevent="applyCode"><input v-model="code" class="fridge-entry-input invite-code-input" maxlength="6" aria-label="초대 코드" placeholder="초대 코드 6자리"><button class="button primary" :disabled="busy||!code.trim()">가입 신청 →</button></form>
+            <form class="onboarding-form" @submit.prevent="applyCode"><input v-model="code" class="fridge-entry-input invite-code-input" maxlength="6" aria-label="초대 코드" placeholder="초대 코드 6자리"><button class="button primary" :disabled="busy||!code.trim()">{{busy?'신청 중…':'가입 신청 →'}}</button></form>
           </article>
         </section>
       </template>
