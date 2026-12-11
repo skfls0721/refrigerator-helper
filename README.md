@@ -137,4 +137,4 @@ npx firebase deploy --only firestore:rules,firestore:indexes --project refrigera
 
 ## GitHub Actions
 
-`.github/workflows/ci.yml`은 `main` push, `feature/**`·`fix/**` push 및 `main` 대상 PR에서 `npm ci → npm test → npm run test:rules → npm run build`를 실행합니다. 현재 `codex/**` 작업 브랜치는 push 트리거에 포함되지 않습니다.
+`.github/workflows/ci.yml`은 `main` push, `feature/**`·`fix/**` push 및 `main` 대상 PR에서 `npm ci → npm test → npm run test:rules → npm run build`를 실행합니다. `codex/**` 작업 브랜치 push는 트리거에 포함되지 않으므로, 이번 수정은 `main`에도 fast-forward push해 기본 브랜치 README에 반영했고 Actions 실행을 시작했습니다.
