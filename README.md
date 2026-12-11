@@ -1,58 +1,71 @@
-# 냉장고 구조대 🧊
+# 냉장고 구조대 (Refrigerator Helper) 🧊
 
 [![CI](https://github.com/skfls0721/refrigerator-helper/actions/workflows/ci.yml/badge.svg)](https://github.com/skfls0721/refrigerator-helper/actions/workflows/ci.yml)
 
-가족이나 룸메이트가 하나의 냉장고를 함께 쓰며 식재료와 유통기한을 관리하는 Vue 3 웹서비스입니다. 유통기한이 임박한 식재료는 **구조 요청**으로 누가 먹을지 정하고, 그 재료로 만든 요리는 누구나 읽을 수 있는 **냉털 광장**에서 나눕니다.
+가족이나 룸메이트가 하나의 냉장고를 함께 쓰며 식재료와 유통기한을 관리하는 Vue 3 웹서비스입니다. 유통기한이 임박한 식재료는 "구조 요청"으로 누가 먹을지 정하고, 그 재료로 만든 요리는 누구나 읽을 수 있는 "냉털 광장"에서 나눕니다.
 
-- 배포 주소: [http://s.jedutools.io:21135/#/](http://s.jedutools.io:21135/#/) (JCloud, HTTP)
+- 배포 주소: http://s.jedutools.io:21135/#/ (JCloud, HTTP)
 - 과목: 2026학년도 초급프로젝트 Term Project (자유주제 웹서비스)
 - 제작: 컴퓨터인공지능학부 202323035 홍나린 (개인 프로젝트)
 
+## 화면
+
+<!-- 캡처를 docs/screenshots/ 에 넣은 뒤 주석을 풀어주세요.
+| 데스크톱 (냉장고 메인) | 모바일 |
+|---|---|
+| ![desktop](docs/screenshots/desktop-main.png) | ![mobile](docs/screenshots/mobile-main.png) |
+-->
+
 ## 주요 기능
 
-- 이메일·비밀번호 회원가입, 로그인, 로그아웃과 인증 상태 복원
-- 여러 냉장고 생성·가입 및 초대 코드 신청·주인 승인
-- 공용칸·개인칸 식재료, 수량, 보관 방법, 유통기한 관리
-- 임박 식재료 구조 요청, 승인·거절, 처리 기록과 되돌리기
-- 장보기 목록, 활동 기록, 월별 통계, 보유 재료 기반 레시피
-- 냉털 광장 글·댓글·좋아요·신고와 재료별 검색
-- Firestore 실시간 구독으로 구성원 간 변경 반영
+| 영역 | 기능 |
+|---|---|
+| 인증 | 이메일·비밀번호 회원가입/로그인/로그아웃, 새로고침 후 로그인 복원, 라우터 가드 |
+| 냉장고·가입 | 냉장고 생성·이름 변경·삭제, 초대 코드 신청, 주인 승인·거절, 구성원 관리, 한 계정이 여러 냉장고에 소속 |
+| 품목 | 등록·수정, 소비/폐기/나눔/구조 상태 기록, 유통기한 임박 판정, 정렬·검색 |
+| 구조 요청 | 공용 품목 즉시 구조, 개인 품목은 소유자 승인·거절, 중복 요청 방지, 구조 점수 |
+| 장보기·통계 | 장보기 목록, 활동 기록, 낭비율 통계, 보유 재료 기반 레시피 추천 |
+| 냉털 광장 | 글 작성·수정·삭제, 재료 검색·정렬, 좋아요, 댓글, 신고 (읽기는 로그인 없이 가능) |
+| 보완 | 알림 센터, 표시 이름 변경, 오프라인 안내, 404 화면 |
 
-임박 기준은 냉장 D-3, 냉동 D-14, 실온 D-7입니다. 품목은 삭제하지 않고 소비·폐기·나눔 등의 종료 상태로 보존합니다. 소비·폐기·나눔 처리는 60초 안에 되돌릴 수 있습니다.
+임박 기준은 냉장 D-3, 냉동 D-14, 실온 D-7입니다. 품목은 삭제하지 않고 종료 상태로 보존하며, 소비·폐기·나눔은 처리 후 60초 안에 되돌릴 수 있습니다.
+
+## 화면 경로 (Hash Router)
+
+| 경로 | 화면 | 접근 조건 |
+|---|---|---|
+| `#/login` | 로그인·회원가입 | 비로그인 |
+| `#/fridges` | 냉장고 목록·생성·초대 신청 | 로그인 |
+| `#/fridge/:fid/:section?` | 대시보드·품목·구조 요청·장보기·기록·레시피·설정 | 로그인 + 해당 냉장고 구성원 |
+| `#/community`, `#/community/new`, `#/community/:id` | 냉털 광장 | 읽기 공개, 쓰기 로그인 |
+| 그 외 | 404 | 공개 |
 
 ## 기술 스택
 
-- Vue 3, Vite, JavaScript, Vue Router (Hash History), Pinia
-- Firebase Authentication (이메일/비밀번호), Cloud Firestore, Firestore Security Rules
-- Vitest, `@firebase/rules-unit-testing`, Firebase Emulator
-- GitHub Actions CI, JCloud 정적 배포 (Nginx)
+- Vue 3 + Vite + JavaScript, Vue Router(Hash History), Pinia
+- Firebase Authentication(이메일/비밀번호), Cloud Firestore, Firestore Security Rules
+- Vitest, `@firebase/rules-unit-testing` + Firebase Emulator
+- GitHub Actions(CI), JCloud(Nginx 정적 배포)
 
 ## 시작하기
-
-Node.js 20 이상이 필요합니다. CI는 Node.js 22와 Java 21을 사용합니다.
 
 ```bash
 npm ci
 cp .env.example .env.local
-# .env.local에 Firebase 웹 앱 설정을 입력한 뒤 실행
+# .env.local에 Firebase 웹 앱 설정을 입력한 뒤
 npm run dev
 ```
 
-`.env.local`에 아래 Firebase 웹 앱 설정을 입력합니다. 값은 Firebase Console의 프로젝트 설정에서 확인할 수 있습니다.
+Node.js 20 이상(CI는 22)을 사용합니다. Firebase Console에서 프로젝트와 웹 앱을 만들고 Authentication의 이메일/비밀번호와 Firestore를 켭니다.
 
-```dotenv
-VITE_FIREBASE_API_KEY=
-VITE_FIREBASE_AUTH_DOMAIN=
-VITE_FIREBASE_PROJECT_ID=
-VITE_FIREBASE_STORAGE_BUCKET=
-VITE_FIREBASE_MESSAGING_SENDER_ID=
-VITE_FIREBASE_APP_ID=
-VITE_ALLOW_DEMO=false
-```
+| 환경 변수 | 설명 |
+|---|---|
+| `VITE_FIREBASE_API_KEY` `VITE_FIREBASE_AUTH_DOMAIN` `VITE_FIREBASE_PROJECT_ID` `VITE_FIREBASE_STORAGE_BUCKET` `VITE_FIREBASE_MESSAGING_SENDER_ID` `VITE_FIREBASE_APP_ID` | Firebase 웹 앱 설정 |
+| `VITE_ALLOW_DEMO` | `true`이면 Firebase 설정 없이 로컬 데모 모드 허용 (기본 `false`) |
 
-Firebase Console에서 프로젝트와 웹 앱을 만들고 Authentication의 이메일/비밀번호 로그인을 활성화한 뒤 Firestore를 설정합니다. 현재 배포 프로젝트 ID는 `refrigerator-helper-personal`입니다.
-
-`.env.local`은 저장소에 커밋하지 않습니다. Firebase 웹 설정은 브라우저에 전달되는 클라이언트 설정이므로 여기에 서비스 계정 키나 비밀키를 넣지 마세요. 운영 빌드에서 Firebase 설정이 없으면 데모 모드로 넘어가지 않고 설정 오류 화면을 표시합니다. 데모 모드는 개발 서버 또는 `VITE_ALLOW_DEMO=true`로 명시적으로 허용한 경우에만 사용하며, 데이터는 브라우저 `localStorage`에 저장되고 Firebase와 동기화되지 않습니다.
+- `.env.local`은 저장소에 커밋하지 않습니다. 클라이언트 설정에는 비밀키를 넣지 않습니다.
+- 데모 모드는 개발 서버(`npm run dev`) 또는 `VITE_ALLOW_DEMO=true`일 때만 켜집니다. 데이터는 브라우저 `localStorage`에만 저장되고 Firebase와 동기화되지 않습니다.
+- 운영 빌드에서 Firebase 설정이 없으면 데모로 조용히 넘어가지 않고 설정 오류 화면을 보여 줍니다.
 
 ## 테스트와 빌드
 
@@ -63,67 +76,46 @@ npm run build        # 프로덕션 빌드 → dist/
 npm run preview      # 빌드 결과 미리보기
 ```
 
-`npm run test:rules`는 `firebase emulators:exec`로 Firestore Emulator를 직접 시작하고 종료합니다. Rules 테스트만 실행할 때 Emulator를 별도로 시작할 필요는 없습니다. Auth와 Firestore Emulator 화면에서 데이터를 직접 확인하고 싶을 때만 아래 명령을 사용합니다.
+`npm run test:rules`는 `firebase emulators:exec`로 Firestore Emulator를 직접 띄우고 종료하므로 따로 실행할 필요가 없습니다. 화면을 에뮬레이터 데이터로 확인하고 싶을 때만 아래를 사용합니다.
 
 ```bash
 npm run emulators        # Auth + Firestore Emulator 시작
-npm run seed:emulator    # 다른 터미널에서 실행: 데모 데이터 생성
+npm run seed:emulator    # 다른 터미널에서 실행: 주인·구성원·대기자, 품목, 구조 요청, 광장 글 시드
 ```
 
-시드 스크립트는 `demo-fridge-rescue` Emulator 데이터만 초기화하고, 주인·구성원·신청 대기자, 식재료, 구조 요청, 장보기 항목, 냉털 광장 글을 넣습니다.
+시드 스크립트는 `demo-fridge-rescue` 에뮬레이터 데이터만 초기화합니다.
 
-## GitHub Actions
+| 검증 | 결과 (2026-12-12 로컬) | 위치 |
+|---|---|---|
+| 단위 테스트 | 15개 파일, 66개 통과 | `tests/domain/` |
+| Rules 테스트 | 31개 통과 | `tests/rules/firestore.rules.test.js` |
+| 빌드 | 성공 | `npm run build` |
 
-[CI 실행 내역](https://github.com/skfls0721/refrigerator-helper/actions/workflows/ci.yml)
+냉장고 생성 직후 멤버십 실시간 조회가 순서가 뒤바뀐 상태로 반영될 수 있던 경우를 막도록, 늦게 완료된 구독 결과는 최신 결과를 덮어쓰지 않게 했습니다. 냉장고 생성 성공 안내를 명확히 하고, 설정에서 주인 전용 냉장고 전체 삭제를 지원합니다. Rules Emulator에는 삭제 권한과 원자적 전체 삭제 검증을 추가했습니다.
 
-`.github/workflows/ci.yml`은 `main`에 push, `feature/**` 또는 `fix/**` 브랜치에 push, `main` 대상 Pull Request에서 다음 순서로 실행됩니다.
-
-1. Node.js 22와 Java 21 설정
-2. `npm ci`
-3. `npm test`
-4. `npm run test:rules`
-5. `npm run build`
+GitHub Actions(`.github/workflows/ci.yml`)는 `main` push, `feature/**`·`fix/**` push, `main` 대상 PR에서 `npm ci → npm test → npm run test:rules → npm run build`를 실행합니다.
 
 ## 프로젝트 구조
 
 ```text
 src/
-  views/ components/     화면과 입력 폼·카드·알림·구성원 관리
+  views/ components/     화면과 입력폼·카드·알림·구성원 관리
   stores/app.js          Pinia 상태
   services/              Facade (FridgeService, CommunityService)
   domain/                규칙·상태 전이·검증·명령·이벤트 (Firebase 비의존)
-  repositories/          Firestore 읽기·쓰기 및 로컬 데모 저장
+  repositories/          Firestore 읽기·쓰기 전담
   adapters/              Firestore 문서 ↔ 도메인 객체 변환
   firebase/index.js      Firebase 앱·Auth·Firestore 단일 인스턴스
   router/index.js        라우트와 가드
-tests/domain/             단위·패턴·구조 테스트
-tests/rules/              Firestore Rules Emulator 테스트
-deploy/                   JCloud 배포 스크립트·Nginx 설정
-firestore.rules           Security Rules
-firestore.indexes.json    Firestore 복합 색인
+tests/domain/            단위·구조 테스트 (architecture.test.js가 계층 규칙 검사)
+tests/rules/             Firestore Rules 에뮬레이터 테스트
+deploy/                  JCloud 배포 스크립트·Nginx 설정
+firestore.rules          Security Rules
 ```
 
-화면과 서비스 계층은 Firebase SDK에 직접 접근하지 않고 Repository를 통해 데이터를 읽고 씁니다. Firebase 의존성은 저장소 계층과 Firebase 초기화 모듈에 모았습니다. 이 계층 규칙은 `tests/domain/architecture.test.js`에서 검사합니다.
+화면·서비스 계층은 Firebase SDK를 직접 import하지 않으며, 이는 `tests/domain/architecture.test.js`로 검사합니다.
 
-## 설계 패턴
-
-| 패턴 | 구현 위치 | 역할 |
-|---|---|---|
-| Singleton | `src/firebase/index.js` | Firebase 앱·Auth·Firestore 인스턴스 단일화 |
-| Repository | `src/repositories/*Repository.js` | Firestore 접근과 로컬 데모 저장 분리 |
-| Adapter | `src/adapters/ItemAdapter.js`, `PostAdapter.js` | Firestore 문서와 도메인 객체 변환 |
-| Factory Method / Builder | `src/domain/item.js`, `src/domain/post.js` | 품목·게시글 생성과 기본값 구성 |
-| State / Strategy | `src/domain/item.js` | 품목 상태 전이, 임박 판정과 정렬 정책 |
-| Observer | `src/domain/events.js`, Repository 구독 | 실시간 변경 이벤트 전달 |
-| Command | `src/domain/commands.js` | 품목 상태 변경과 Undo |
-| Chain of Responsibility | `src/domain/item.js` | 식재료 등록값 순차 검증 |
-| Facade | `src/services/FridgeService.js`, `CommunityService.js` | 화면에 기능 단위 서비스 제공 |
-| Decorator | `src/domain/itemDecorators.js` | 임박·내 음식·구조 대기 배지 조합 |
-| Proxy | `CachedPostRepository` | 공개 게시글 목록 캐시 |
-
-패턴 테스트는 `tests/domain/patterns.test.js`, 구조 테스트는 `tests/domain/architecture.test.js`, 권한 테스트는 `tests/rules/firestore.rules.test.js`에 있습니다.
-
-## Firestore 데이터 구조
+## 데이터 구조
 
 ```text
 users/{uid}                         displayName
@@ -135,26 +127,45 @@ fridges/{fid}                       name, ownerId, createdAt
                                     zone, ownerId, status, memo, createdAt
   rescues/{rid}                     itemId, itemOwnerId, requesterId, status, createdAt
   shopping/{sid}, activity/{aid}
-posts/{pid}                          authorId, authorName, title, body, ingredients[]
+posts/{pid}                         authorId, authorName, title, body, ingredients[]
   comments/{cid}, likes/{uid}, reports/{uid}
 ```
 
-사용자 소속은 `members` collection group을 `uid`로 조회합니다. `users` 문서에는 단일 `fridgeId`를 저장하지 않으므로 한 사용자가 여러 냉장고에 속할 수 있습니다. 냉장고별 자료는 `fridges/{fid}` 하위 경로에 분리합니다.
+내가 속한 냉장고는 `members` collection group을 `uid`로 조회해서 찾습니다(`users`에 `fridgeId`를 두지 않음). 모든 냉장고 데이터는 해당 `fridges/{fid}` 하위 경로로 제한됩니다.
 
-## 보안 규칙
+## 접근 권한 요약
 
-화면의 버튼 표시와 별개로 `firestore.rules`가 서버에서 데이터 접근을 검사합니다. 정의되지 않은 경로는 기본 거절합니다.
+`firestore.rules`가 화면과 별개로 서버에서 요청을 거절합니다. 정의되지 않은 경로는 기본 거절입니다.
 
-- 냉장고와 내부 자료는 구성원만 읽을 수 있습니다. 대기 신청자는 승인 전 냉장고 내용을 읽을 수 없습니다.
-- 초대 코드는 로그인한 사용자만 단건 조회할 수 있고 목록 조회는 거절합니다. 초대 코드로 가입을 신청해도 주인이 승인하기 전에는 구성원이 되지 않습니다.
-- 식재료 등록은 냉장고 구성원만 가능하며, 개인칸 식재료는 소유자만 수정할 수 있습니다. 품목 삭제와 종료 품목의 일반 수정은 거절하고, 정해진 Undo만 허용합니다.
-- 구조 요청과 가입 승인·거절, 구성원 관리는 소유자 권한을 확인합니다.
-- 냉털 광장 글은 공개 읽기, 로그인 사용자 작성, 작성자 수정·삭제를 허용합니다. 댓글·좋아요·신고도 사용자 권한을 확인합니다.
-- 좋아요 문서와 게시글 `likesCount`는 동일한 원자적 쓰기에서 함께 변경되어야 합니다.
+- 냉장고 영역: 구성원만 읽기. 품목 등록은 `ownerId`가 본인일 때만. 개인칸 품목은 소유자만 수정. 구조 요청 승인·거절과 가입 승인·구성원 추가는 주인만.
+- 품목 삭제는 항상 거절하고, 종료 상태 품목의 일반 수정도 거절합니다(60초 Undo 예외).
+- 냉장고 주인은 냉장고 설정에서 확인 절차를 거쳐 해당 냉장고와 하위 데이터·초대 코드를 함께 삭제할 수 있습니다. 이 삭제는 하나의 Firestore 원자적 배치(최대 500개 문서)로 처리하며, 품목 단독 삭제는 계속 차단됩니다.
+- 가입 신청은 본인 문서만 만들 수 있고 코드는 `inviteCodes`와 일치해야 합니다. 초대 코드를 알아도 주인이 승인해야 냉장고를 볼 수 있습니다.
+- 냉털 광장: 공개 읽기, 로그인 사용자 작성, 작성자만 글 수정·삭제. 좋아요 문서는 글의 `likesCount`가 같은 쓰기에서 ±1 될 때만 허용합니다.
+
+## 적용한 디자인 패턴 (13종)
+
+| 패턴 | 구현 위치 | 역할 |
+|---|---|---|
+| Singleton | `src/firebase/index.js` | Firebase 앱·Auth·Firestore 인스턴스를 한 곳에서 생성 |
+| Repository | `src/repositories/*Repository.js` | Firestore 접근과 로컬 데모 저장 분리 |
+| Adapter | `src/adapters/ItemAdapter.js`, `PostAdapter.js` | Firestore 문서(Timestamp)와 도메인 객체 변환 |
+| Factory Method | `src/domain/item.js` (`ItemCreator`, `ItemFactory`) | 식재료 종류별 기본 보관 방식·유통기한 |
+| Builder | `src/domain/item.js`, `post.js` | 품목·글을 단계적으로 조립하고 `build()`에서 검증 |
+| State | `src/domain/item.js` (`ItemState`) | 활성/종료 상태별 수정 가능 여부와 전이 |
+| Strategy | `src/domain/item.js`, `post.js` | 품목·광장 정렬 기준 교체 |
+| Observer | `src/domain/events.js` | 품목 변경 이벤트를 구독자에게 전달 |
+| Command | `src/domain/commands.js` | 상태 변경·가입 승인과 제한 시간 Undo |
+| Chain of Responsibility | `src/domain/item.js` (`ValidationChain`) | 이름 → 수량 → 날짜 → 보관 방식 순차 검사 |
+| Facade | `src/services/FridgeService.js`, `CommunityService.js` | 화면이 서비스 단위로 기능 호출 |
+| Decorator | `src/domain/itemDecorators.js` | 임박·내 음식·구조 대기 배지 조합 |
+| Proxy | `PostRepository.js` (`CachedPostRepository`) | 공개 글 목록 캐시와 무효화 |
+
+패턴 테스트는 `tests/domain/patterns.test.js`, 권한 테스트는 `tests/rules/firestore.rules.test.js`에 있습니다.
 
 ## JCloud 배포
 
-`deploy/jcloud-deploy.sh`는 로컬에서 Firebase 설정을 포함해 빌드한 뒤 SSH로 새 정적 릴리스를 올리고 Nginx 심볼릭 링크를 교체합니다. SSH 포트는 `11135`, 웹 접속 포트는 `21135`입니다. PEM 키와 `known_hosts`는 저장소에 두지 않습니다.
+`deploy/jcloud-deploy.sh`는 로컬에서 빌드한 뒤 SSH로 새 정적 릴리스를 올리고 Nginx 심볼릭 링크를 교체합니다. 반드시 Firebase 환경 변수를 설정한 상태에서 실행해야 Firebase에 연결된 빌드가 올라갑니다. PEM 키는 저장소에 두지 않습니다.
 
 ```bash
 export JCLOUD_HOST=s.jedutools.io
@@ -165,14 +176,18 @@ export JCLOUD_KNOWN_HOSTS=/path/to/known_hosts
 ./deploy/jcloud-deploy.sh
 ```
 
-Firebase 환경 변수가 설정된 상태에서 배포 스크립트를 실행해야 Firebase에 연결되는 빌드가 만들어집니다. 배포 주소는 HTTP이며, Hash 라우팅을 사용하므로 서버 측 새로고침 fallback은 필요하지 않습니다. Rules와 색인은 아래 명령으로 적용합니다.
+Hash 라우팅이라 새로고침 fallback 설정은 필요 없습니다. 배포 주소는 `http://s.jedutools.io:21135/`입니다.
+
+Rules와 색인은 아래 명령으로 적용합니다(프로젝트 ID `refrigerator-helper-personal`).
 
 ```bash
 npx firebase deploy --only firestore:rules,firestore:indexes --project refrigerator-helper-personal
 ```
 
-Firebase Authentication의 승인된 도메인에 `s.jedutools.io`가 등록되어 있어야 합니다. 테스트 계정과 비밀번호는 저장소와 README에 기록하지 않습니다.
+배포 후 Firebase Authentication의 승인된 도메인에 `s.jedutools.io`가 있는지 확인하고, 외부 브라우저에서 가입·로그인·가입 승인·개인칸 권한 거절·새로고침 후 데이터 유지를 점검합니다. 테스트 계정은 저장소와 README에 기록하지 않습니다.
 
-## 기여와 사용 도구
 
-기능 브랜치와 Pull Request를 사용해 개발했습니다. 코드 작성·리팩터링·테스트 작성에는 OpenAI Codex를, 설계·검토·문서 정리에는 Anthropic Claude를 보조 도구로 사용했습니다. 요구사항과 우선순위 결정, 화면 점검, Firebase 배포와 테스트 실행은 직접 수행했습니다. 가입 승인 흐름의 화면 구성은 [study-recruitment-management](https://github.com/skfls0721/study-recruitment-management)를 참고했습니다.
+
+## 개발 과정과 AI 활용
+
+기능 브랜치와 Pull Request로 개발했고(`feature/join-approval`, `fix/community-popular-feed`, `feat/multi-fridge-membership`, `fix/valid-rules-test-invite-code` 등), CI에서 단위 테스트·Rules 테스트·빌드를 실행합니다. 코드 작성과 리팩터링, 테스트 작성에는 OpenAI Codex를, 설계·검토·문서 정리에는 Anthropic Claude를 보조로 사용했습니다. 요구사항과 우선순위 결정, 화면 점검, Firebase 배포와 테스트 실행은 직접 수행했습니다. 가입 승인 흐름의 화면 구성은 이전 과제 저장소 `study-recruitment-management`를 참고했습니다.

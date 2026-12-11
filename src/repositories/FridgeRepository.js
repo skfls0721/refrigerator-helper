@@ -43,7 +43,15 @@ export class FridgeRepository {
   watchMemberships(uid,onMembership,onError) {
     if (!firebaseEnabled) return () => {}
     const q=query(collectionGroup(db,'members'),where('uid','==',uid))
-    return onSnapshot(q,snap=>{membershipRows(snap.docs).then(onMembership).catch(onError)},onError)
+    // membershipRows may perform extra reads for older documents without a
+    // fridgeName. Ignore a slow result if a newer snapshot arrived meanwhile.
+    let latestSnapshot=0
+    return onSnapshot(q,snap=>{
+      const version=++latestSnapshot
+      membershipRows(snap.docs)
+        .then(rows=>{if(version===latestSnapshot)onMembership(rows)})
+        .catch(error=>{if(version===latestSnapshot)onError(error)})
+    },onError)
   }
   watchJoinRequests(uid,onRequests,onError) {
     if (!firebaseEnabled) return () => {}
@@ -72,6 +80,33 @@ export class FridgeRepository {
   async renameFridge(fridgeId,name) {
     if(firebaseEnabled) await updateDoc(doc(db,'fridges',fridgeId),{name})
     else {const fridges=localRead('fridge-rescue-demo-fridges',{});fridges[fridgeId]={...(fridges[fridgeId]||{}),id:fridgeId,name};localStorage.setItem('fridge-rescue-demo-fridges',JSON.stringify(fridges))}
+  }
+  async deleteFridge(fridgeId) {
+    const subcollections=['members','joinRequests','items','rescues','shopping','activity']
+    if(!firebaseEnabled){
+      for(const name of subcollections)localStorage.removeItem(localKey(name,fridgeId))
+      const fridges=localRead('fridge-rescue-demo-fridges',{});delete fridges[fridgeId];localStorage.setItem('fridge-rescue-demo-fridges',JSON.stringify(fridges))
+      const memberships=localRead('fridge-rescue-demo-memberships',[]).filter(row=>row.fid!==fridgeId)
+      localStorage.setItem('fridge-rescue-demo-memberships',JSON.stringify(memberships))
+      const code=localStorage.getItem(`fridge-rescue-current-invite-${fridgeId}`)
+      if(code)localStorage.removeItem(`fridge-rescue-invite-${code}`)
+      localStorage.removeItem(`fridge-rescue-current-invite-${fridgeId}`)
+      return
+    }
+    const fridgeRef=doc(db,'fridges',fridgeId)
+    const fridge=await getDoc(fridgeRef)
+    if(!fridge.exists())throw new Error('이미 삭제된 냉장고예요.')
+    const snapshots=await Promise.all(subcollections.map(name=>getDocs(collection(db,'fridges',fridgeId,name))))
+    const inviteCode=fridge.data().inviteCode
+    const documentCount=snapshots.reduce((total,snapshot)=>total+snapshot.size,0)+(inviteCode?1:0)+1
+    // Firestore batches are limited to 500 writes. Refuse before changing
+    // anything rather than leaving a partially deleted fridge behind.
+    if(documentCount>500)throw new Error('냉장고 데이터가 많아 한 번에 삭제할 수 없어요. 고객 지원에 문의해 주세요.')
+    const batch=writeBatch(db)
+    for(const snapshot of snapshots)for(const child of snapshot.docs)batch.delete(child.ref)
+    if(inviteCode)batch.delete(doc(db,'inviteCodes',inviteCode))
+    batch.delete(fridgeRef)
+    await batch.commit()
   }
   async createInviteCode(fridgeId,fridgeName,user) {
     const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'

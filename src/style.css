@@ -83,3 +83,4 @@
 .modal input[type="date"]{line-height:39px;vertical-align:middle}
 .modal input[type="date"]::-webkit-datetime-edit{display:flex;align-items:center;justify-content:center;height:100%;padding:0}
 .modal input[type="date"]::-webkit-date-and-time-value{display:flex;align-items:center;justify-content:center;height:100%;line-height:39px;text-align:center}
+.danger-zone{border-color:#f0d8d1;background:#fffdfc}.danger-zone .setting-icon{color:#b66555}.danger-zone p{line-height:1.7}.danger-button{min-height:38px;padding:0 14px;border:1px solid #e4b6aa;border-radius:8px;background:#fff4f1;color:#a84f40;font-weight:700;font-size:11px}.danger-button:hover:not(:disabled){background:#fce8e2}

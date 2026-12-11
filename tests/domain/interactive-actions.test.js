@@ -103,4 +103,29 @@ describe('냉장고·레시피 화면의 주요 버튼', () => {
     expect(router.currentRoute.value.path).toBe(`/fridge/${membership.fid}/settings`)
     expect(store.activeNav).toBe('settings')
   })
+
+  it('냉장고 설정에서 주인만 삭제를 시작하고 확인 후 목록으로 돌아간다', async () => {
+    const membership = { fid: 'demo-fridge', fridgeName: '테스트 냉장고', role: 'owner' }
+    store.memberships = [membership]
+    store.selectedFridgeId = membership.fid
+    store.membership = membership
+    store.membershipStatus = 'member'
+    store.fridge = { id: membership.fid, name: membership.fridgeName }
+    vi.spyOn(store, 'selectFridge').mockResolvedValue(true)
+    vi.spyOn(store, 'deleteFridge').mockResolvedValue(true)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await router.push(`/fridge/${membership.fid}/settings`)
+    wrapper = mount(DashboardView, {
+      global: { plugins: [pinia, router], stubs: { Sidebar: true, ItemCard: true, ItemForm: true } },
+    })
+    await flushPromises()
+
+    const deleteButton = wrapper.find('.danger-zone button')
+    expect(deleteButton.text()).toContain('이 냉장고 삭제하기')
+    await deleteButton.trigger('click')
+    await flushPromises()
+    expect(window.confirm).toHaveBeenCalled()
+    expect(store.deleteFridge).toHaveBeenCalledOnce()
+    expect(router.currentRoute.value.path).toBe('/fridges')
+  })
 })
