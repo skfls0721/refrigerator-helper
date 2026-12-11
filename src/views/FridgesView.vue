@@ -72,6 +72,7 @@ async function applyCode(){if(busy.value)return;busy.value=true;try{const submit
           <p v-if="loading" class="fridge-summary-loading">냉장고별 임박 식재료와 대기 신청을 확인하고 있어요.</p>
           <p v-if="loadError" class="fridge-summary-error" role="status">{{loadError}}</p>
         </section>
+        <p v-if="store.fridgeDeletionInProgress" class="fridge-summary-loading" role="status">냉장고와 데이터를 삭제하고 있어요. 잠시만 기다려 주세요.</p>
 
         <section v-if="store.myJoinRequests.length" class="panel join-status-panel">
           <div class="section-heading"><div><span class="eyebrow">가입 신청</span><h2>가입 신청 현황</h2></div></div>

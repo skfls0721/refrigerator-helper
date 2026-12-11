@@ -13,7 +13,9 @@ const store=useAppStore(), router=useRouter(), route=useRoute(), showForm=ref(fa
 watch(()=>store.fridge?.name,name=>{if(name)fridgeName.value=name})
 watch(()=>store.user?.displayName,name=>{if(name)profileName.value=name})
 watch(()=>[route.params.fid,route.params.section,store.ready,store.membershipStatus,store.memberships.length],async([fid,section,ready])=>{
- if(!fid||!ready)return
+ // Sign-out changes the account before the router finishes redirecting. Do
+ // not race the app-level /login redirect with a stale fridge membership check.
+ if(!fid||!ready||!store.user)return
  if(store.membershipStatus==='loading')return
  if(!store.memberships.some(row=>row.fid===fid)){router.replace('/fridges');return}
  try{await store.selectFridge(fid);store.activeNav=['overview','inventory','rescue','team','shopping','stats','recipes','settings'].includes(section)?section:'overview'}
@@ -50,10 +52,16 @@ async function addShopping(){if(shoppingSubmitting.value)return;const name=shopp
 async function saveProfile(){try{await store.updateDisplayName(profileName.value)}catch(e){store.notify(e.message)}}
 async function deleteFridge(){
  if(deletingFridge.value||!store.isOwner)return
- const name=store.fridge?.name||'이 냉장고'
+ const name=store.fridge?.name||'이 냉장고',fid=store.fridge?.id
  if(!window.confirm(`“${name}” 냉장고와 식재료, 기록, 구성원 정보를 모두 삭제할까요? 이 작업은 되돌릴 수 없어요.`))return
  deletingFridge.value=true
- try{if(await store.deleteFridge())await router.replace('/fridges')}
+ try{
+  // Leave the detail view immediately; the store performs the deletion in
+  // the background and rolls the selection back if Firestore rejects it.
+  const deletion=store.deleteFridge()
+  await router.replace('/fridges')
+  if(!await deletion&&store.fridge?.id===fid)await router.replace(`/fridge/${fid}/settings`)
+ }
  finally{deletingFridge.value=false}
 }
 </script>

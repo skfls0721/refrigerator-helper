@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 
 vi.mock('../../src/firebase', () => ({
   auth: null,
@@ -41,6 +41,30 @@ describe('연결 상태 안내', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.find('.offline-banner').exists()).toBe(false)
 
+    wrapper.unmount()
+  })
+
+  it('냉장고 화면에서 로그아웃하면 오래된 멤버십 검사에 가로막히지 않고 로그인으로 돌아간다', async () => {
+    const store = useAppStore()
+    const membership = { fid: 'fridge-logout', uid: 'owner', role: 'owner', fridgeName: '테스트 냉장고' }
+    store.user = { uid: 'owner', email: 'owner@example.test', displayName: '주인' }
+    store.memberships = [membership]
+    store.membership = membership
+    store.selectedFridgeId = membership.fid
+    store.fridge = { id: membership.fid, name: membership.fridgeName }
+    store.membershipStatus = 'member'
+    await router.push(`/fridge/${membership.fid}/overview`)
+
+    const wrapper = mount(App, { global: { plugins: [router] } })
+    await flushPromises()
+
+    await store.logout()
+    store.captureUnexpectedError()
+    await flushPromises()
+
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(store.fatalError).toBe(false)
+    expect(wrapper.find('.unexpected-error').exists()).toBe(false)
     wrapper.unmount()
   })
 })

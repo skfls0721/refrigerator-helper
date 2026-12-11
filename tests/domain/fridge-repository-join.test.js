@@ -2,24 +2,27 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const firestore = vi.hoisted(() => ({
   doc: vi.fn((database, ...parts) => ({ path: parts.join('/') })),
+  collection: vi.fn(),
+  getDocs: vi.fn(),
   getDoc: vi.fn(),
   setDoc: vi.fn(),
+  writeBatch: vi.fn(),
   serverTimestamp: vi.fn(() => 'server timestamp'),
 }))
 
 vi.mock('../../src/firebase', () => ({ db: {}, firebaseEnabled: true }))
 vi.mock('firebase/firestore', () => ({
-  collection: vi.fn(),
+  collection: firestore.collection,
   collectionGroup: vi.fn(),
   doc: firestore.doc,
   getDoc: firestore.getDoc,
-  getDocs: vi.fn(),
+  getDocs: firestore.getDocs,
   onSnapshot: vi.fn(),
   query: vi.fn(),
   setDoc: firestore.setDoc,
   updateDoc: vi.fn(),
   deleteDoc: vi.fn(),
-  writeBatch: vi.fn(),
+  writeBatch: firestore.writeBatch,
   where: vi.fn(),
   serverTimestamp: firestore.serverTimestamp,
 }))
@@ -58,5 +61,23 @@ describe('Firebase 냉장고 가입 신청', () => {
       { path: 'fridges/fridge-1/joinRequests/applicant' },
       expect.objectContaining({ uid: 'applicant', code: 'ABC234', status: 'pending' }),
     )
+  })
+
+  it('냉장고 삭제 전에 루트 문서와 하위 컬렉션 여섯 개를 병렬 조회한다', async () => {
+    let finishFridgeRead
+    firestore.getDoc.mockReset().mockReturnValue(new Promise(resolve => { finishFridgeRead = resolve }))
+    firestore.getDocs.mockReset().mockResolvedValue({ size: 0, docs: [] })
+    const batch = { delete: vi.fn(), commit: vi.fn().mockResolvedValue(undefined) }
+    firestore.writeBatch.mockReturnValue(batch)
+
+    const deletion = new FridgeRepository().deleteFridge('fridge-1')
+    expect(firestore.getDoc).toHaveBeenCalledWith({ path: 'fridges/fridge-1' })
+    expect(firestore.getDocs).toHaveBeenCalledTimes(6)
+
+    finishFridgeRead({ exists: () => true, data: () => ({ inviteCode: 'ABC234' }) })
+    await deletion
+
+    expect(batch.delete).toHaveBeenCalledTimes(2)
+    expect(batch.commit).toHaveBeenCalledOnce()
   })
 })

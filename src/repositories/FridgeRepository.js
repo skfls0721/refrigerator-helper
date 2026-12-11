@@ -94,9 +94,14 @@ export class FridgeRepository {
       return
     }
     const fridgeRef=doc(db,'fridges',fridgeId)
-    const fridge=await getDoc(fridgeRef)
+    // Fetch the root metadata and all child collections concurrently. The
+    // previous serial root read added a full network round-trip before the
+    // collection reads could even start.
+    const [fridge,...snapshots]=await Promise.all([
+      getDoc(fridgeRef),
+      ...subcollections.map(name=>getDocs(collection(db,'fridges',fridgeId,name))),
+    ])
     if(!fridge.exists())throw new Error('이미 삭제된 냉장고예요.')
-    const snapshots=await Promise.all(subcollections.map(name=>getDocs(collection(db,'fridges',fridgeId,name))))
     const inviteCode=fridge.data().inviteCode
     const documentCount=snapshots.reduce((total,snapshot)=>total+snapshot.size,0)+(inviteCode?1:0)+1
     // Firestore batches are limited to 500 writes. Refuse before changing

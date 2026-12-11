@@ -112,7 +112,8 @@ describe('냉장고·레시피 화면의 주요 버튼', () => {
     store.membershipStatus = 'member'
     store.fridge = { id: membership.fid, name: membership.fridgeName }
     vi.spyOn(store, 'selectFridge').mockResolvedValue(true)
-    vi.spyOn(store, 'deleteFridge').mockResolvedValue(true)
+    let finishDelete
+    vi.spyOn(store, 'deleteFridge').mockReturnValue(new Promise(resolve => { finishDelete = resolve }))
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await router.push(`/fridge/${membership.fid}/settings`)
     wrapper = mount(DashboardView, {
@@ -127,5 +128,7 @@ describe('냉장고·레시피 화면의 주요 버튼', () => {
     expect(window.confirm).toHaveBeenCalled()
     expect(store.deleteFridge).toHaveBeenCalledOnce()
     expect(router.currentRoute.value.path).toBe('/fridges')
+    finishDelete(true)
+    await flushPromises()
   })
 })

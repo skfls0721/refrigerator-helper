@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const session=vi.hoisted(()=>({onUser:null,rowsByUid:{},requestsByUid:{},profileGates:{},calls:[]}))
+const session=vi.hoisted(()=>({onUser:null,rowsByUid:{},requestsByUid:{},profileGates:{},calls:[],itemErrors:[]}))
 
 vi.mock('../../src/firebase',()=>({firebaseEnabled:true,demoEnabled:false}))
 vi.mock('../../src/repositories/AuthRepository',()=>({authRepository:{
@@ -15,7 +15,7 @@ vi.mock('../../src/services/FridgeService',()=>({fridgeService:{
  list:vi.fn(async()=>{session.calls.push('item-list');return[]}),
 }}))
 vi.mock('../../src/repositories/ItemRepository',()=>({ItemRepository:class {
- watch=vi.fn((_fid,onItems)=>{session.calls.push('item-watch');onItems([]);return vi.fn()})
+ watch=vi.fn((fid,onItems,onError)=>{session.calls.push('item-watch');session.itemErrors.push({fid,onError});onItems([]);return vi.fn()})
 }}))
 vi.mock('../../src/repositories/FridgeRepository',()=>({FridgeRepository:class {
  ensureUserProfile=vi.fn(async user=>session.profileGates?.[user.uid]?.promise)
@@ -38,7 +38,7 @@ vi.mock('../../src/domain/events',()=>({fridgeEvents:{subscribe:vi.fn(()=>vi.fn(
 describe('로그인 세션별 냉장고 소속 복원',()=>{
  beforeEach(()=>{
   localStorage.clear()
-  session.onUser=null;session.rowsByUid={};session.requestsByUid={};session.profileGates={};session.calls=[]
+  session.onUser=null;session.rowsByUid={};session.requestsByUid={};session.profileGates={};session.calls=[];session.itemErrors=[]
   setActivePinia(createPinia())
   vi.resetModules()
  })
@@ -108,5 +108,21 @@ describe('로그인 세션별 냉장고 소속 복원',()=>{
 
   expect(session.calls).toEqual(['members-watch','join-watch','item-watch','shopping-read','activity-read'])
   expect(store.fridgeLoading).toBe(false)
+ })
+
+ it('이전 냉장고 구독에서 늦게 도착한 권한 오류를 현재 화면 알림으로 띄우지 않는다',async()=>{
+  session.rowsByUid={alice:[{fid:'fridge-a',uid:'alice',role:'owner',fridgeName:'A'},{fid:'fridge-b',uid:'alice',role:'owner',fridgeName:'B'}]}
+  const {useAppStore}=await import('../../src/stores/app')
+  const store=useAppStore()
+  const initializing=store.init()
+  await session.onUser({uid:'alice',email:'alice@example.test',displayName:'Alice'})
+  await initializing
+
+  await store.selectFridge('fridge-a')
+  await store.selectFridge('fridge-b')
+  session.itemErrors[0].onError({code:'permission-denied'})
+
+  expect(store.selectedFridgeId).toBe('fridge-b')
+  expect(store.toast).toBe('')
  })
 })

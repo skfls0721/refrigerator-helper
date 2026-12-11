@@ -1,11 +1,11 @@
 <script setup>
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAppStore } from './stores/app'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import NotificationCenter from './components/NotificationCenter.vue'
 import InviteCodeDialog from './components/InviteCodeDialog.vue'
 import { demoEnabled, firebaseConfigurationError } from './firebase'
-const store=useAppStore(), router=useRouter(), online=ref(navigator.onLine)
+const store=useAppStore(), router=useRouter(), route=useRoute(), online=ref(navigator.onLine)
 const setOnline=()=>{online.value=navigator.onLine}
 function retry(){window.location.reload()}
 function openNotification(target){store.notificationsOpen=false;router.push(target)}
@@ -22,7 +22,16 @@ function syncFridgeRoute(){
 }
 onMounted(()=>{window.addEventListener('online',setOnline);window.addEventListener('offline',setOnline);window.addEventListener('error',onUnexpectedError);window.addEventListener('unhandledrejection',onUnexpectedError)})
 onBeforeUnmount(()=>{window.removeEventListener('online',setOnline);window.removeEventListener('offline',setOnline);window.removeEventListener('error',onUnexpectedError);window.removeEventListener('unhandledrejection',onUnexpectedError)})
-watch(()=>store.user,user=>{window.__authUser=user;if(user&&router.currentRoute.value.path==='/login')router.replace('/fridges');if(!user&&router.currentRoute.value.path!=='/login'&&!router.currentRoute.value.path.startsWith('/community'))router.replace('/login')})
+watch(()=>store.user,async user=>{
+ window.__authUser=user
+ if(user&&router.currentRoute.value.path==='/login')await router.replace('/fridges').catch(()=>{})
+ if(!user){
+  // Logging out from a protected fridge route can overlap its component's
+  // membership watcher. Keep the app shell alive and finish at the login page.
+  store.fatalError=false
+  if(router.currentRoute.value.path!=='/login'&&!router.currentRoute.value.path.startsWith('/community'))await router.replace('/login').catch(()=>{})
+ }
+})
 watch(()=>[store.ready,store.user?.uid,store.membershipStatus,store.selectedFridgeId,store.memberships.length],syncFridgeRoute)
 </script>
 <template>
@@ -38,7 +47,7 @@ watch(()=>[store.ready,store.user?.uid,store.membershipStatus,store.selectedFrid
     <div><button class="button primary" @click="retry">다시 불러오기</button><button class="button ghost" @click="store.fatalError=false;router.push('/community')">냉털 광장 열기</button></div>
   </main>
   <template v-else>
-    <RouterView/>
+    <RouterView v-if="store.user||route.path==='/login'||route.path.startsWith('/community')"/>
     <InviteCodeDialog/>
     <NotificationCenter v-if="store.notificationsOpen" :notifications="store.notifications" @close="store.notificationsOpen=false" @open="openNotification"/>
     <div v-if="!online" class="offline-banner" role="status">인터넷 연결이 끊겼어요. 연결을 확인한 뒤 다시 시도해 주세요.<button @click="retry">다시 불러오기</button></div>
