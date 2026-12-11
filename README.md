@@ -135,6 +135,9 @@ Rules와 색인은 아래 명령으로 프로젝트에 적용합니다. 배포 �
 npx firebase deploy --only firestore:rules,firestore:indexes --project refrigerator-helper-personal
 ```
 
-## GitHub Actions
+## AI 활용
 
-`.github/workflows/ci.yml`은 `main` push, `feature/**`·`fix/**` push 및 `main` 대상 PR에서 `npm ci → npm test → npm run test:rules → npm run build`를 실행합니다. `codex/**` 작업 브랜치 push는 트리거에 포함되지 않으므로, 이번 수정은 `main`에도 fast-forward push해 기본 브랜치 README에 반영했고 Actions 실행을 시작했습니다.
+- **OpenAI Codex**: 기능 구현과 리팩터링, 테스트 작성, 오류 원인 분석, README·보고서 정리를 보조했습니다.
+- **Anthropic Claude**: 요구사항 정리, 설계 대안 검토, 코드·Rules 검토와 보고서 문장 다듬기를 보조했습니다.
+
+요구사항과 우선순위, 최종 적용 여부는 제작자가 결정했습니다. AI가 제안한 변경은 코드를 확인하고 단위 테스트, Firestore Rules Emulator 테스트, 프로덕션 빌드로 검증했습니다.
