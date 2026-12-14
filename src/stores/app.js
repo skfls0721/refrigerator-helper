@@ -335,8 +335,9 @@ export const useAppStore=defineStore('app',{
   async deleteShopping(item){if(this.shoppingBusy)return;this.shoppingBusy=true;try{await fridgeRepo.removeShopping(item.id,this.fridge.id);this.shopping=this.shopping.filter(row=>row.id!==item.id)}catch(error){this.notifyWithRetry(this.errorMessage(error,'삭제에 실패했어요.'),()=>this.deleteShopping(item))}finally{this.shoppingBusy=false}},
   async clearCompletedShopping(){if(this.shoppingBusy)return;this.shoppingBusy=true;const completed=this.shopping.filter(item=>item.done);try{await fridgeRepo.removeCompletedShopping(completed,this.fridge.id);this.shopping=this.shopping.filter(item=>!item.done)}catch(error){this.notifyWithRetry(this.errorMessage(error,'완료 항목을 정리하지 못했어요.'),()=>this.clearCompletedShopping())}finally{this.shoppingBusy=false}},
   async requestRescue(item){
-   if(item.ownerId===this.user?.uid)return this.notify('내가 등록한 식재료는 직접 구조 요청할 수 없어요.')
    if(!['임박','만료'].includes(item.status))return this.notify('임박한 식재료만 구조를 요청할 수 있어요.')
+   if(item.ownerId===this.user?.uid){try{await this.closeItem(item,'구조');this.notify('내 식재료를 구조 처리했어요.')}catch(error){this.notify(this.errorMessage(error,'구조 처리에 실패했어요.'))}return}
+   if(item.zone==='personal')return this.notify('개인칸 식재료는 등록한 사람만 구조할 수 있어요.')
    if(this.rescueBusyIds.includes(item.id))return
    if(this.requests.some(row=>row.itemId===item.id&&row.status==='pending'))return this.notify('이미 진행 중인 구조 요청이 있어요.')
    const storedItem=this.items.find(row=>row.id===item.id)

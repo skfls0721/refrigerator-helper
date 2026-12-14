@@ -144,6 +144,29 @@ describe('냉장고·레시피 화면의 주요 버튼', () => {
     expect(wrapper.emitted('rescue')?.[0]).toEqual([item])
   })
 
+  it('구조 요청 버튼을 누르면 본인 개인칸의 임박 식재료도 선택 창에서 구조 처리할 수 있다', async () => {
+    const membership={fid:'demo-fridge',fridgeName:'테스트 냉장고',role:'owner'}
+    store.memberships=[membership];store.selectedFridgeId=membership.fid;store.membership=membership
+    store.membershipStatus='member';store.fridge={id:membership.fid,name:membership.fridgeName};store.activeNav='rescue'
+    store.items=[{id:'yogurt',name:'요거트',category:'유제품',storage:'냉장',zone:'personal',ownerId:'test-user',ownerName:'테스트',qty:1,expiryDate:new Date(Date.now()+2*86400000).toISOString().slice(0,10),status:'보관'}]
+    vi.spyOn(store,'selectFridge').mockResolvedValue(true)
+    const closeItem=vi.spyOn(store,'closeItem').mockResolvedValue()
+    await router.push(`/fridge/${membership.fid}/rescue`)
+    wrapper=mount(DashboardView,{global:{plugins:[pinia,router],stubs:{Sidebar:true,ItemCard:true,ItemForm:true}}})
+    await flushPromises()
+
+    await wrapper.find('.section-heading .button.primary').trigger('click')
+    expect(wrapper.find('[role="dialog"]').text()).toContain('요거트')
+    await wrapper.find('[role="dialog"] button.button.primary').trigger('click')
+    expect(closeItem).toHaveBeenCalledWith(expect.objectContaining({id:'yogurt'}),'구조')
+  })
+
+  it('다른 대원의 개인칸 식재료는 구조할 수 없다', async () => {
+    vi.spyOn(store,'notify')
+    await store.requestRescue({id:'private-food',name:'요거트',zone:'personal',ownerId:'another-user',status:'임박'})
+    expect(store.notify).toHaveBeenCalledWith(expect.stringContaining('개인칸'))
+  })
+
   it('식재료 수정은 저장 후 전체 데이터를 다시 읽지 않는다', async () => {
     const item={id:'milk',name:'새 우유',qty:2,status:'보관'}
     store.fridge={id:'fridge-1',name:'테스트 냉장고'}

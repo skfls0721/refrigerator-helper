@@ -65,6 +65,17 @@
 .recipe-dialog ol li{display:flex;align-items:flex-start;gap:11px;color:#58665b;font-size:12px;line-height:1.7}
 .recipe-dialog ol li b{display:grid;width:23px;height:23px;flex:none;place-items:center;border-radius:50%;background:#edf5eb;color:#477353;font-size:11px}
 .recipe-dialog-done{display:block;min-width:110px;margin:22px 0 0 auto}
+.rescue-picker{width:min(680px,100%)}
+.rescue-picker-guide{margin:16px 0;color:var(--muted);font-size:13px;line-height:1.6}
+.rescue-picker-list{display:grid;gap:10px;margin-top:18px}
+.rescue-picker-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px;border:1px solid var(--line);border-radius:14px;background:#fbfcfa}
+.rescue-picker-food{display:flex;align-items:center;gap:12px;min-width:0}
+.rescue-picker-food>span{display:grid;width:42px;height:42px;flex:none;place-items:center;border-radius:12px;background:#edf5eb;font-size:23px}
+.rescue-picker-food>div{display:grid;gap:5px;min-width:0}
+.rescue-picker-food b{color:var(--ink);font-size:14px}
+.rescue-picker-food small{color:var(--muted);font-size:11px}
+.rescue-picker-row>.button{flex:none;min-height:40px;padding:0 13px;font-size:12px}
+@media(max-width:520px){.rescue-picker-row{align-items:stretch;flex-direction:column}.rescue-picker-row>.button{width:100%}}
 @media(max-width:650px){.recipe-dialog{padding:21px;border-radius:17px}.recipe-dialog-heading h2{font-size:19px}}
 .invite-dialog-backdrop{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:20px;background:#17231dcc;backdrop-filter:blur(4px)}
 .invite-dialog{width:min(440px,100%);padding:28px;border:1px solid #e7ece4;border-radius:20px;background:#fff;color:var(--ink);box-shadow:0 24px 80px #17231d55}
