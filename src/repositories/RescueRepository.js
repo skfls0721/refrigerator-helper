@@ -20,7 +20,9 @@ export class RescueRepository {
   if(!firebaseEnabled){const rows=JSON.parse(localStorage.getItem(key)||'[]').map(row=>row.itemId===request.itemId?{...row,status,...(approved&&resolverId?{resolvedBy:resolverId}:{})}:row);localStorage.setItem(key,JSON.stringify(rows));if(approved&&item){const itemKey=`fridge-rescue-items-${fridgeId}`,items=JSON.parse(localStorage.getItem(itemKey)||'[]');localStorage.setItem(itemKey,JSON.stringify(items.map(row=>row.id===request.itemId?{...row,status:'구조',closedAt:Date.now()}:row)))}return}
   const batch=writeBatch(db),rescueRef=doc(db,'fridges',fridgeId,'rescues',request.itemId)
   batch.update(rescueRef,{status,...(approved&&resolverId?{resolvedBy:resolverId}:{})})
-  if(approved)batch.update(doc(db,'fridges',fridgeId,'items',request.itemId),{status:'구조',closedAt:Date.now()})
+  // Recover legacy partial writes where the item was already closed as rescued
+  // but the request remained pending. Only finalize the request in that case.
+  if(approved&&item?.status!=='구조')batch.update(doc(db,'fridges',fridgeId,'items',request.itemId),{status:'구조',closedAt:Date.now()})
   await batch.commit()
  }
 }

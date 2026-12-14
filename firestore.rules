@@ -100,7 +100,7 @@ service cloud.firestore {
             rescue.itemId == iid && rescue.resolvedBy == request.auth.uid &&
             (rescue.itemOwnerId == request.auth.uid ||
               (rescue.requesterId == rescue.itemOwnerId && rescue.requesterId != request.auth.uid) ||
-              (resource.data.zone == 'shared' && rescue.requesterId != request.auth.uid));
+              (resource.data.zone == 'shared' && (rescue.requesterId != request.auth.uid || rescue.resolvedBy == request.auth.uid)));
         }
         allow update: if member(fid) && (undoWindow() || ownerHelpRequestResolved() || (resource.data.status in ['보관','임박','만료'] &&
           (resource.data.zone == 'shared' || resource.data.ownerId == request.auth.uid) &&
@@ -117,7 +117,10 @@ service cloud.firestore {
           let item = getAfter(/databases/$(database)/documents/fridges/$(fid)/items/$(resource.data.itemId)).data;
           return request.resource.data.status != 'approved' || (item.status == '구조' && item.closedAt is int);
         }
-        allow create: if member(fid) && request.resource.data.requesterId == request.auth.uid && request.resource.data.itemId == rid && request.resource.data.itemOwnerId == get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.ownerId && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.status in ['보관','임박','만료'] && request.resource.data.status == 'pending' && (get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'personal' || request.resource.data.itemOwnerId != request.auth.uid);
+        allow create: if member(fid) && request.resource.data.requesterId == request.auth.uid && request.resource.data.itemId == rid && request.resource.data.itemOwnerId == get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.ownerId && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.status in ['보관','임박','만료'] && (
+          (request.resource.data.status == 'pending' && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'personal') ||
+          (request.resource.data.status == 'approved' && request.resource.data.resolvedBy == request.auth.uid && request.resource.data.itemOwnerId != request.auth.uid && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'shared' && getAfter(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.status == '구조' && getAfter(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.closedAt is int)
+        );
         allow update: if member(fid) && (
           (resource.data.itemOwnerId == request.auth.uid &&
             resource.data.status == 'pending' && request.resource.data.status in ['approved','rejected'] &&

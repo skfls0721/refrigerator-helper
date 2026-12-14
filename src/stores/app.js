@@ -355,10 +355,11 @@ export const useAppStore=defineStore('app',{
    if(this.requests.some(row=>row.itemId===item.id&&row.status==='pending'))return this.notify('이미 진행 중인 구조 요청이 있어요.')
    const storedItem=this.items.find(row=>row.id===item.id)
    if(!storedItem)return this.notify('식재료를 찾을 수 없어요. 새로고침한 뒤 다시 시도해 주세요.')
-   const original={...storedItem},completeItem=false,request={itemId:item.id,itemOwnerId:item.ownerId,itemName:item.name,requesterId:this.user.uid,requester:this.user.displayName,status:'pending',createdAt:Date.now(),saving:true}
+   const completeItem=item.zone==='shared'&&!ownerRequested
+   const original={...storedItem},request={itemId:item.id,itemOwnerId:item.ownerId,itemName:item.name,requesterId:this.user.uid,requester:this.user.displayName,status:completeItem?'approved':'pending',...(completeItem?{resolvedBy:this.user.uid}:{}),createdAt:Date.now(),saving:true}
    this.rescueBusyIds=[...this.rescueBusyIds,item.id]
    this.requests=[request,...this.requests.filter(row=>row.itemId!==item.id)]
-   try{await rescueRepo.save(request,this.fridge.id,{completeItem,item:storedItem});const current=this.requests.find(row=>row.itemId===item.id);if(current)current.saving=false;this.activity('구조 요청',storedItem);this.notify(ownerRequested?'대원에게 구조 도움을 요청했어요.':item.zone==='shared'?'구조 요청을 보냈어요. 식재료가 승인되면 구조 완료돼요.':'주인에게 구조 요청을 보냈어요.')}
+   try{await rescueRepo.save(request,this.fridge.id,{completeItem,item:storedItem});const current=this.requests.find(row=>row.itemId===item.id);if(current)current.saving=false;if(completeItem){Object.assign(storedItem,{status:'구조',closedAt:Date.now()});this.activity('구조 완료',storedItem);this.notify('공용칸 식재료를 구조했어요. 구조 점수가 반영됐어요.')}else{this.activity('구조 요청',storedItem);this.notify(ownerRequested?'대원에게 구조 도움을 요청했어요.':'식재료 주인에게 구조 요청을 보냈어요.')}}
    catch(error){this.requests=this.requests.filter(row=>row.itemId!==item.id);Object.assign(storedItem,original);this.notify(this.errorMessage(error,'구조 요청을 저장하지 못했어요.'))}
    finally{this.rescueBusyIds=this.rescueBusyIds.filter(id=>id!==item.id)}
   },

@@ -131,12 +131,7 @@ export function expiryLabel(item, today=new Date()) {
 }
 
 export function rescueCandidates(items=[], requests=[], uid, today=new Date()) {
-  const pending = new Set(requests.filter(request=>request.status==='pending').map(request=>request.itemId))
-  return items.filter(item => {
-    if (!activeStatuses.has(item.status) || pending.has(item.id)) return false
-    if (item.ownerId === uid && item.zone !== 'personal') return false
-    return expiryLabel(item,today).status === '임박'
-  })
+  return items.filter(item => activeStatuses.has(item.status) && expiryLabel(item,today).status === '임박')
 }
 
 export function rescueScore(requests=[], uid, today=new Date(), items=[]) {

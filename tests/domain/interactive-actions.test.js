@@ -174,29 +174,22 @@ describe('냉장고·레시피 화면의 주요 버튼', () => {
     vi.spyOn(store,'notify')
     await store.requestRescue(item)
     expect(store.requests[0]).toMatchObject({itemId:'private-food',itemOwnerId:'another-user',requesterId:'test-user',status:'pending'})
-    expect(store.notify).toHaveBeenCalledWith('주인에게 구조 요청을 보냈어요.')
+    expect(store.notify).toHaveBeenCalledWith('식재료 주인에게 구조 요청을 보냈어요.')
   })
 
-  it('공용칸 요청은 승인 전까지 식재료를 종료하거나 점수를 주지 않는다', async () => {
+  it('공용칸 구조는 요청과 식재료 완료를 즉시 처리한다', async () => {
     const item={id:'shared-food',name:'대파',zone:'shared',ownerId:'another-user',ownerName:'사용자1',status:'임박'}
     store.user={uid:'test-user',displayName:'사용자2'}
     store.fridge={id:'fridge-1',name:'테스트 냉장고'}
     store.items=[item]
     const save=vi.spyOn(RescueRepository.prototype,'save').mockResolvedValue()
     vi.spyOn(store,'activity').mockImplementation(()=>{})
+    vi.spyOn(store,'notify')
     await store.requestRescue(item)
-    expect(store.requests[0].status).toBe('pending')
-    expect(item.status).toBe('임박')
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({status:'pending'}),'fridge-1',expect.objectContaining({completeItem:false}))
-
-    const resolvedRequests=[]
-    const resolve=vi.spyOn(RescueRepository.prototype,'resolve').mockImplementation(async request=>{resolvedRequests.push({...request})})
-    store.user={uid:'helper',displayName:'도움 대원'}
-    await store.resolveRequest(store.requests[0],true)
-    expect(resolve).toHaveBeenCalledWith(expect.objectContaining({itemId:'shared-food'}),true,'fridge-1',item,'helper')
-    expect(resolvedRequests[0].status).toBe('pending')
+    expect(store.requests[0]).toMatchObject({status:'approved',resolvedBy:'test-user'})
     expect(item.status).toBe('구조')
-    expect(store.requests[0]).toMatchObject({status:'approved',resolvedBy:'helper'})
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({status:'approved',resolvedBy:'test-user'}),'fridge-1',expect.objectContaining({completeItem:true}))
+    expect(store.notify).toHaveBeenCalledWith('공용칸 식재료를 구조했어요. 구조 점수가 반영됐어요.')
   })
 
   it('개인칸 소유자는 도움 요청을 보내고 다른 대원이 승인할 수 있다', async () => {
