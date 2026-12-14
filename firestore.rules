@@ -97,8 +97,10 @@ service cloud.firestore {
             request.resource.data.status == '구조' &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','closedAt']) &&
             rescue.status == 'approved' &&
-            rescue.itemOwnerId == resource.data.ownerId && rescue.resolvedBy == request.auth.uid &&
-            (request.auth.uid == resource.data.ownerId || rescue.requesterId == resource.data.ownerId || (resource.data.zone == 'shared' && rescue.requesterId != request.auth.uid));
+            rescue.itemId == iid && rescue.resolvedBy == request.auth.uid &&
+            (rescue.itemOwnerId == request.auth.uid ||
+              (rescue.requesterId == rescue.itemOwnerId && rescue.requesterId != request.auth.uid) ||
+              (resource.data.zone == 'shared' && rescue.requesterId != request.auth.uid));
         }
         allow update: if member(fid) && (undoWindow() || ownerHelpRequestResolved() || (resource.data.status in ['보관','임박','만료'] &&
           (resource.data.zone == 'shared' || resource.data.ownerId == request.auth.uid) &&
@@ -117,7 +119,7 @@ service cloud.firestore {
         }
         allow create: if member(fid) && request.resource.data.requesterId == request.auth.uid && request.resource.data.itemId == rid && request.resource.data.itemOwnerId == get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.ownerId && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.status in ['보관','임박','만료'] && request.resource.data.status == 'pending' && (get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'personal' || request.resource.data.itemOwnerId != request.auth.uid);
         allow update: if member(fid) && (
-          (get(/databases/$(database)/documents/fridges/$(fid)/items/$(resource.data.itemId)).data.ownerId == request.auth.uid &&
+          (resource.data.itemOwnerId == request.auth.uid &&
             resource.data.status == 'pending' && request.resource.data.status in ['approved','rejected'] &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','resolvedBy']) &&
             (request.resource.data.status == 'approved' && request.resource.data.resolvedBy == request.auth.uid || request.resource.data.status == 'rejected' && !('resolvedBy' in request.resource.data)) &&

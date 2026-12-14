@@ -348,7 +348,7 @@ export const useAppStore=defineStore('app',{
   async deleteShopping(item){if(this.shoppingBusy)return;this.shoppingBusy=true;try{await fridgeRepo.removeShopping(item.id,this.fridge.id);this.shopping=this.shopping.filter(row=>row.id!==item.id)}catch(error){this.notifyWithRetry(this.errorMessage(error,'삭제에 실패했어요.'),()=>this.deleteShopping(item))}finally{this.shoppingBusy=false}},
   async clearCompletedShopping(){if(this.shoppingBusy)return;this.shoppingBusy=true;const completed=this.shopping.filter(item=>item.done);try{await fridgeRepo.removeCompletedShopping(completed,this.fridge.id);this.shopping=this.shopping.filter(item=>!item.done)}catch(error){this.notifyWithRetry(this.errorMessage(error,'완료 항목을 정리하지 못했어요.'),()=>this.clearCompletedShopping())}finally{this.shoppingBusy=false}},
   async requestRescue(item){
-   if(!['임박','만료'].includes(item.status))return this.notify('임박한 식재료만 구조를 요청할 수 있어요.')
+   if(item.status!=='임박')return this.notify('임박한 식재료만 구조를 요청할 수 있어요.')
    const ownerRequested=item.ownerId===this.user?.uid
    if(ownerRequested&&item.zone!=='personal')return this.notify('내 공용칸 식재료는 직접 구조 요청할 수 없어요.')
    if(this.rescueBusyIds.includes(item.id))return

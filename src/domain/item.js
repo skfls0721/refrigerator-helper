@@ -129,3 +129,22 @@ export function expiryLabel(item, today=new Date()) {
   if (ExpiryPolicyFactory.forStorage(item.storage).isSoon(item.expiryDate,today)) return {status:'임박',label:days===0?'오늘까지':`D-${days}`,days}
   return {status:'보관',label:`D-${days}`,days}
 }
+
+export function rescueCandidates(items=[], requests=[], uid, today=new Date()) {
+  const pending = new Set(requests.filter(request=>request.status==='pending').map(request=>request.itemId))
+  return items.filter(item => {
+    if (!activeStatuses.has(item.status) || pending.has(item.id)) return false
+    if (item.ownerId === uid && item.zone !== 'personal') return false
+    return expiryLabel(item,today).status === '임박'
+  })
+}
+
+export function rescueScore(requests=[], uid, today=new Date(), items=[]) {
+  const rescuedIds = new Set(items.filter(item=>item.status==='구조').map(item=>item.id))
+  const approvedThisMonth = requests.filter(request => {
+    if (request.requesterId !== uid || request.status !== 'approved' || !rescuedIds.has(request.itemId)) return false
+    const date = new Date(request.createdAt?.toDate?.() ?? request.createdAt ?? 0)
+    return date.getFullYear()===today.getFullYear() && date.getMonth()===today.getMonth()
+  }).length
+  return rescuedScore(approvedThisMonth)
+}
