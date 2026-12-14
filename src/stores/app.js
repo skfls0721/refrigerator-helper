@@ -275,13 +275,25 @@ export const useAppStore=defineStore('app',{
   },
   async applyInviteCode(code){
    if(!this.user){this.notify('로그인해 주세요.');return false}
-   try{const request=await fridgeRepo.submitJoinRequest(this.user,code);this.myJoinRequests=[request,...this.myJoinRequests.filter(row=>row.fid!==request.fid)];if(!this.membership)this.membershipStatus='pending';this.notify('가입 신청을 보냈어요. 주인의 승인을 기다려 주세요.');return true}
-   catch(error){this.notify(this.errorMessage(error,'가입 신청을 보내지 못했어요.'));return false}
+   let request=null,previousRequests=null,previousStatus=this.membershipStatus
+   try{
+    const invite=await fridgeRepo.lookupInviteCode(code)
+    if(this.myJoinRequests.some(row=>row.fid===invite.fridgeId&&row.status==='pending'))throw new Error('이미 이 냉장고에 가입 신청을 보냈어요.')
+    request={fid:invite.fridgeId,fridgeName:invite.fridgeName||'함께하는 냉장고',uid:this.user.uid,displayName:this.user.displayName||'사용자',code:invite.code,status:'pending',requestedAt:Date.now()}
+    previousRequests=this.myJoinRequests
+    this.myJoinRequests=[request,...previousRequests.filter(row=>row.fid!==request.fid)]
+    if(!this.membership)this.membershipStatus='pending'
+    await fridgeRepo.submitJoinRequest(this.user,code,invite)
+    this.notify('가입 신청을 보냈어요. 주인의 승인을 기다려 주세요.');return true
+   }catch(error){if(request&&previousRequests){this.myJoinRequests=previousRequests;this.membershipStatus=previousStatus}this.notify(this.errorMessage(error,'가입 신청을 보내지 못했어요.'));return false}
   },
   async cancelJoinRequest(request=this.myJoinRequests.find(row=>row.status==='pending')){
    if(!request)return
-   try{await fridgeRepo.cancelJoinRequest(request);this.myJoinRequests=this.myJoinRequests.filter(row=>row.fid!==request.fid);if(!this.membership)this.membershipStatus=this.memberships.length>1?'choose':'none';this.notify('가입 신청을 취소했어요.')}
-   catch(error){this.notify(this.errorMessage(error,'신청을 취소하지 못했어요.'))}
+   const previous=this.myJoinRequests,previousStatus=this.membershipStatus
+   this.myJoinRequests=previous.filter(row=>row.fid!==request.fid)
+   if(!this.membership)this.membershipStatus=this.memberships.length>1?'choose':'none'
+   try{await fridgeRepo.cancelJoinRequest(request);this.notify('가입 신청을 취소했어요.')}
+   catch(error){this.myJoinRequests=previous;this.membershipStatus=previousStatus;this.notify(this.errorMessage(error,'신청을 취소하지 못했어요.'))}
   },
   async createInvite(){
    if(!this.isOwner||!this.fridge)return this.notify('냉장고 주인만 초대 코드를 만들 수 있어요.')
@@ -297,19 +309,21 @@ export const useAppStore=defineStore('app',{
   async approveJoinRequest(request){
    if(!this.isOwner||!this.fridge||this.joinRequestActionUid)return
    this.joinRequestActionUid=request.uid
+   const wasMember=this.members.some(row=>row.uid===request.uid)
+   this.joinRequests=this.joinRequests.filter(row=>row.uid!==request.uid)
+   if(!wasMember)this.members=[...this.members,{uid:request.uid,displayName:request.displayName,name:request.displayName,role:'member'}]
    try{
     await invoker.execute(new ApproveJoinCommand(request,row=>fridgeRepo.approveJoinRequest(row)),{trackUndo:false})
-    this.joinRequests=this.joinRequests.filter(row=>row.uid!==request.uid)
-    if(!this.members.some(row=>row.uid===request.uid))this.members=[...this.members,{uid:request.uid,displayName:request.displayName,name:request.displayName,role:'member'}]
     this.notify(`${request.displayName}님의 가입을 승인했어요.`)
-   }catch(error){this.notify(this.errorMessage(error,'승인하지 못했어요.'))}
+   }catch(error){if(!this.joinRequests.some(row=>row.uid===request.uid))this.joinRequests=[request,...this.joinRequests];if(!wasMember)this.members=this.members.filter(row=>row.uid!==request.uid);this.notify(this.errorMessage(error,'승인하지 못했어요.'))}
    finally{this.joinRequestActionUid=null}
   },
   async rejectJoinRequest(request){
    if(!this.isOwner||!this.fridge||this.joinRequestActionUid)return
    this.joinRequestActionUid=request.uid
-   try{await fridgeRepo.rejectJoinRequest(request);this.joinRequests=this.joinRequests.filter(row=>row.uid!==request.uid);this.notify('가입 신청을 거절했어요.')}
-   catch(error){this.notify(this.errorMessage(error,'거절하지 못했어요.'))}
+   this.joinRequests=this.joinRequests.filter(row=>row.uid!==request.uid)
+   try{await fridgeRepo.rejectJoinRequest(request);this.notify('가입 신청을 거절했어요.')}
+   catch(error){if(!this.joinRequests.some(row=>row.uid===request.uid))this.joinRequests=[request,...this.joinRequests];this.notify(this.errorMessage(error,'거절하지 못했어요.'))}
    finally{this.joinRequestActionUid=null}
   },
   async leaveFridge(){
@@ -358,7 +372,8 @@ export const useAppStore=defineStore('app',{
    const original={...storedItem},request={itemId:item.id,itemOwnerId:item.ownerId,itemName:item.name,requesterId:this.user.uid,requester:this.user.displayName,status:completeItem?'approved':'pending',...(completeItem?{resolvedBy:this.user.uid}:{}),createdAt:Date.now(),saving:true}
    this.rescueBusyIds=[...this.rescueBusyIds,item.id]
    this.requests=[request,...this.requests.filter(row=>row.itemId!==item.id)]
-   try{await rescueRepo.save(request,this.fridge.id,{completeItem,item:storedItem});const current=this.requests.find(row=>row.itemId===item.id);if(current)current.saving=false;if(completeItem){Object.assign(storedItem,{status:'구조',closedAt:Date.now()});this.activity('구조 완료',storedItem);this.notify(item.zone==='shared'?'공용칸 식재료를 바로 구조했어요. 요청자에게 10점이 반영돼요.':'내 개인칸 식재료를 구조했어요. 내 점수에 10점이 반영돼요.')}else{this.activity('구조 요청',storedItem);this.notify('식재료 주인에게 구조 요청을 보냈어요.')}}
+   if(completeItem)Object.assign(storedItem,{status:'구조',closedAt:request.createdAt})
+   try{await rescueRepo.save(request,this.fridge.id,{completeItem,item:storedItem});const current=this.requests.find(row=>row.itemId===item.id);if(current)current.saving=false;if(completeItem){this.activity('구조 완료',storedItem);this.notify(item.zone==='shared'?'공용칸 식재료를 바로 구조했어요. 요청자에게 10점이 반영돼요.':'내 개인칸 식재료를 구조했어요. 내 점수에 10점이 반영돼요.')}else{this.activity('구조 요청',storedItem);this.notify('식재료 주인에게 구조 요청을 보냈어요.')}}
    catch(error){this.requests=this.requests.filter(row=>row.itemId!==item.id);Object.assign(storedItem,original);this.notify(this.errorMessage(error,'구조 요청을 저장하지 못했어요.'))}
    finally{this.rescueBusyIds=this.rescueBusyIds.filter(id=>id!==item.id)}
   },
@@ -369,8 +384,11 @@ export const useAppStore=defineStore('app',{
    if(request.status!=='pending')return this.notify('이미 처리된 요청이에요.')
    if(this.rescueBusyIds.includes(request.itemId))return
    this.rescueBusyIds=[...this.rescueBusyIds,request.itemId]
-   try{await rescueRepo.resolve(request,approved,this.fridge.id,item,this.user?.uid);request.status=approved?'approved':'rejected';if(approved)request.resolvedBy=this.user?.uid;if(approved&&item){Object.assign(item,{status:'구조',closedAt:Date.now()});this.activity('구조 승인',item)}else if(!approved)this.activity('구조 거절',item||{id:request.itemId,name:request.itemName});this.notify(approved?'승인하고 구조를 완료했어요. 구조 점수가 반영됐어요.':'구조 요청을 거절했어요.')}
-   catch(error){this.notify(this.errorMessage(error,'요청 처리에 실패했어요.'))}
+   const previousStatus=request.status,previousResolver=request.resolvedBy,previousItem=item?{status:item.status,closedAt:item.closedAt}:null
+   request.status=approved?'approved':'rejected';if(approved)request.resolvedBy=this.user?.uid;else delete request.resolvedBy
+   if(approved&&item)Object.assign(item,{status:'구조',closedAt:Date.now()})
+   try{await rescueRepo.resolve(request,approved,this.fridge.id,item,this.user?.uid);if(approved&&item)this.activity('구조 승인',item);else if(!approved)this.activity('구조 거절',item||{id:request.itemId,name:request.itemName});this.notify(approved?'승인하고 구조를 완료했어요. 구조 점수가 반영됐어요.':'구조 요청을 거절했어요.')}
+   catch(error){request.status=previousStatus;if(previousResolver===undefined)delete request.resolvedBy;else request.resolvedBy=previousResolver;if(item&&previousItem)Object.assign(item,previousItem);this.notify(this.errorMessage(error,'요청 처리에 실패했어요.'))}
    finally{this.rescueBusyIds=this.rescueBusyIds.filter(id=>id!==request.itemId)}
   },
   errorMessage(error,fallback='요청을 처리하지 못했어요.'){

@@ -9,7 +9,18 @@ import FridgeCard from '../components/FridgeCard.vue'
 
 const store=useAppStore(),router=useRouter(),itemRepo=new ItemRepository(),fridgeRepo=new FridgeRepository()
 const name=ref('우리집 냉장고'),code=ref(''),summary=ref({}),loading=ref(false),busy=ref(false),loadError=ref('')
+const inviteCodeChecking=ref(false)
+let inviteLookupSequence=0
 const membershipKey=computed(()=>store.memberships.map(row=>row.fid).sort().join('|'))
+
+watch(code,async value=>{
+ const sequence=++inviteLookupSequence
+ inviteCodeChecking.value=false
+ if(!/^[A-HJ-NP-Z2-9]{6}$/i.test(value.trim()))return
+ inviteCodeChecking.value=true
+ try{await fridgeRepo.prefetchInviteCode(value)}catch{}
+ finally{if(sequence===inviteLookupSequence)inviteCodeChecking.value=false}
+})
 
 watch(membershipKey,async()=>{
  if(!store.ready||!store.memberships.length){summary.value={};return}
@@ -90,7 +101,7 @@ async function applyCode(){if(busy.value)return;busy.value=true;try{const submit
           </article>
           <article class="panel onboarding-card fridge-action-card">
             <span>✉️</span><h2>초대 코드로 신청하기</h2><p>주인의 승인을 받으면 해당 냉장고에 참여할 수 있어요.</p>
-            <form class="onboarding-form" @submit.prevent="applyCode"><input v-model="code" class="fridge-entry-input invite-code-input" maxlength="6" aria-label="초대 코드" placeholder="초대 코드 6자리"><button class="button primary" :disabled="busy||!code.trim()">{{busy?'신청 중…':'가입 신청 →'}}</button></form>
+            <form class="onboarding-form" @submit.prevent="applyCode"><input v-model="code" class="fridge-entry-input invite-code-input" maxlength="6" aria-label="초대 코드" placeholder="초대 코드 6자리"><button class="button primary" :disabled="busy||inviteCodeChecking||!code.trim()">{{busy?'신청 중…':inviteCodeChecking?'초대 코드 확인 중…':'가입 신청 →'}}</button></form>
           </article>
         </section>
       </template>

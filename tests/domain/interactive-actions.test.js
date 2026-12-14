@@ -224,6 +224,25 @@ describe('냉장고·레시피 화면의 주요 버튼', () => {
     expect(store.requests[0]).toMatchObject({itemId:'other-private',requesterId:'helper',status:'pending'})
   })
 
+  it('구조 승인 결과를 먼저 화면에 반영하고 저장 실패 시 원래 상태로 되돌린다', async () => {
+    const item={id:'requested-milk',name:'우유',zone:'personal',ownerId:'owner-user',status:'임박'}
+    const request={itemId:item.id,itemName:item.name,itemOwnerId:'test-user',requesterId:'owner-user',status:'pending'}
+    store.user={uid:'test-user',displayName:'소유자'}
+    store.fridge={id:'fridge-1',name:'테스트 냉장고'}
+    store.items=[item];store.requests=[request]
+    let rejectWrite
+    vi.spyOn(RescueRepository.prototype,'resolve').mockImplementation(()=>new Promise((_,reject)=>{rejectWrite=reject}))
+    vi.spyOn(store,'notify')
+
+    const action=store.resolveRequest(request,true)
+    expect(request.status).toBe('approved')
+    expect(item.status).toBe('구조')
+    rejectWrite(new Error('write failed'))
+    await action
+    expect(request.status).toBe('pending')
+    expect(item.status).toBe('임박')
+  })
+
   it('식재료 수정은 저장 후 전체 데이터를 다시 읽지 않는다', async () => {
     const item={id:'milk',name:'새 우유',qty:2,status:'보관'}
     store.fridge={id:'fridge-1',name:'테스트 냉장고'}

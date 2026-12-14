@@ -48,7 +48,9 @@ describe('Firebase 냉장고 가입 신청', () => {
   })
 
   it('가입 전 members 문서를 읽지 않고 초대 코드로 신청을 저장한다', async () => {
-    const request = await new FridgeRepository().submitJoinRequest(
+    const repository=new FridgeRepository()
+    await repository.prefetchInviteCode('ABC234')
+    const request = await repository.submitJoinRequest(
       { uid: 'applicant', displayName: '신청자' },
       'ABC234',
     )
