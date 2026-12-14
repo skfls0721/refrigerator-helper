@@ -20,6 +20,21 @@ export class ItemRepository {
     }
     const items=await this.list(fridgeId); const i=items.findIndex(x=>x.id===item.id); if(i<0) items.unshift(item); else items[i]=item; this.storage.setItem(this.keyFor(fridgeId),JSON.stringify(items)); return item
   }
+  async create(item,fridgeId='demo') {
+    if(firebaseEnabled){await setDoc(doc(db,'fridges',fridgeId,'items',item.id),ItemAdapter.toDocument(item));return item}
+    return this.save(item,fridgeId)
+  }
+  async update(item,fridgeId='demo',{clearClosedAt=false}={}) {
+    if(firebaseEnabled){
+      const data=ItemAdapter.toDocument(item)
+      const patch=Object.fromEntries(['name','qty','expiryDate','memo','status'].filter(key=>Object.hasOwn(data,key)).map(key=>[key,data[key]]))
+      if(data.closedAt!==undefined)patch.closedAt=data.closedAt
+      else if(clearClosedAt)patch.closedAt=deleteField()
+      await updateDoc(doc(db,'fridges',fridgeId,'items',item.id),patch)
+      return item
+    }
+    return this.save(item,fridgeId)
+  }
   async remove(id,fridgeId='demo') {
     if(firebaseEnabled) { await deleteDoc(doc(db,'fridges',fridgeId,'items',id)); return }
     this.storage.setItem(this.keyFor(fridgeId),JSON.stringify((await this.list(fridgeId)).filter(x=>x.id!==id)))

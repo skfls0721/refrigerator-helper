@@ -17,14 +17,14 @@ async function load(){
   if(isDetail.value){
    const id=route.params.id
    post.value=null;comments.value=[];liked.value=false;reported.value=false
-   const loaded=await communityService.get(id)
+   const [loaded,loadedComments,loadedLiked,loadedReported]=await Promise.all([
+    communityService.get(id),communityService.comments(id),communityService.hasLiked(id,store.user?.uid),
+    store.user?communityService.hasReported(id,store.user.uid):Promise.resolve(false),
+   ])
    if(generation!==loadGeneration)return
    if(!loaded){error.value='이야기를 찾을 수 없어요.';return}
    post.value=loaded
-   comments.value=await communityService.comments(id)
-   if(generation!==loadGeneration)return
-   liked.value=await communityService.hasLiked(id,store.user?.uid)
-   reported.value=store.user?await communityService.hasReported(id,store.user.uid):false
+   comments.value=loadedComments;liked.value=loadedLiked;reported.value=loadedReported
    form.title=loaded.title;form.body=loaded.body;form.ingredients=(loaded.ingredients||[]).join(', ')
    return
   }
@@ -37,11 +37,11 @@ async function load(){
 async function loadMore(){if(!cursor.value||loading.value)return;const generation=loadGeneration,requestedCursor=cursor.value;loading.value=true;try{const page=await communityService.list({sort:sort.value,ingredient:ingredientFilter.value||null,cursor:requestedCursor,pageSize:12});if(generation!==loadGeneration)return;posts.value=[...posts.value,...page.posts];cursor.value=page.nextCursor}catch(e){if(generation===loadGeneration)error.value='더 불러오지 못했어요. '+e.message}finally{if(generation===loadGeneration)loading.value=false}}
 onMounted(load);watch(()=>route.fullPath,()=>{editing.value=false;load()});watch(()=>route.query.ingredient,value=>{ingredientSearch.value=String(value||'')})
 function requireLogin(){if(!store.user)router.push('/login')}
-async function savePost(){if(!store.user)return requireLogin();try{const ingredients=form.ingredients.split(',').map(x=>x.trim()).filter(Boolean);if(isDetail.value&&editing.value){await communityService.update(post.value.id,{...form,ingredients},store.user);editing.value=false;await load();store.notify('글을 수정했어요.')}else{const created=await communityService.create({...form,ingredients},store.user);store.notify('냉털 광장에 글을 올렸어요.');router.push(`/community/${created.id}`)}}catch(e){store.notify(e.message||'글을 저장하지 못했어요.')}}
-async function deletePost(){if(!confirm('이 글을 삭제할까요? 삭제한 글은 되돌릴 수 없어요.'))return;try{await communityService.remove(post.value.id,store.user);store.notify('글을 삭제했어요.');router.push('/community')}catch(e){store.notify('삭제하지 못했어요. '+e.message)}}
-async function likePost(){if(!store.user)return requireLogin();try{liked.value=await communityService.toggleLike(post.value.id,store.user.uid);post.value=await communityService.get(post.value.id)}catch(e){store.notify(e.message||'좋아요를 반영하지 못했어요.')}}
-async function addComment(){if(!store.user)return requireLogin();try{await communityService.addComment(post.value.id,commentText.value,store.user);commentText.value='';comments.value=await communityService.comments(post.value.id)}catch(e){store.notify(e.message||'댓글을 저장하지 못했어요.')}}
-async function removeComment(comment){if(!confirm('댓글을 삭제할까요?'))return;try{await communityService.removeComment(post.value.id,comment.id,store.user);comments.value=await communityService.comments(post.value.id)}catch(e){store.notify('댓글을 삭제하지 못했어요. '+e.message)}}
+async function savePost(){if(!store.user)return requireLogin();try{const ingredients=form.ingredients.split(',').map(x=>x.trim()).filter(Boolean);if(isDetail.value&&editing.value){post.value=await communityService.update(post.value.id,{...form,ingredients},store.user,post.value);editing.value=false;store.notify('글을 수정했어요.')}else{const created=await communityService.create({...form,ingredients},store.user);store.notify('냉털 광장에 글을 올렸어요.');router.push(`/community/${created.id}`)}}catch(e){store.notify(e.message||'글을 저장하지 못했어요.')}}
+async function deletePost(){if(!confirm('이 글을 삭제할까요? 삭제한 글은 되돌릴 수 없어요.'))return;try{await communityService.remove(post.value.id,store.user,post.value);store.notify('글을 삭제했어요.');router.push('/community')}catch(e){store.notify('삭제하지 못했어요. '+e.message)}}
+async function likePost(){if(!store.user)return requireLogin();try{liked.value=await communityService.toggleLike(post.value.id,store.user.uid);post.value.likesCount=Math.max(0,(post.value.likesCount||0)+(liked.value?1:-1))}catch(e){store.notify(e.message||'좋아요를 반영하지 못했어요.')}}
+async function addComment(){if(!store.user)return requireLogin();try{const comment=await communityService.addComment(post.value.id,commentText.value,store.user);comments.value=[...comments.value,comment];commentText.value=''}catch(e){store.notify(e.message||'댓글을 저장하지 못했어요.')}}
+async function removeComment(comment){if(!confirm('댓글을 삭제할까요?'))return;try{await communityService.removeComment(post.value.id,comment.id,store.user,post.value,comment);comments.value=comments.value.filter(row=>row.id!==comment.id)}catch(e){store.notify('댓글을 삭제하지 못했어요. '+e.message)}}
 async function reportPost(){if(!store.user)return requireLogin();try{await communityService.report(post.value.id,store.user.uid,'사용자 신고');reported.value=true;store.notify('신고를 접수했어요. 확인해 주셔서 고맙습니다.')}catch(e){store.notify(e.message||'신고를 접수하지 못했어요.')}}
 function filterIngredient(tag){ingredientSearch.value=tag;router.push({path:'/community',query:{ingredient:tag}})}
 function searchByIngredient(){const ingredient=ingredientSearch.value.trim();router.push({path:'/community',query:ingredient?{ingredient}:{}})}

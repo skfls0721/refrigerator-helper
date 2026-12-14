@@ -6,6 +6,8 @@ import router from '../../src/router'
 import { useAppStore } from '../../src/stores/app'
 import FridgesView from '../../src/views/FridgesView.vue'
 import DashboardView from '../../src/views/DashboardView.vue'
+import ItemCard from '../../src/components/ItemCard.vue'
+import { fridgeService } from '../../src/services/FridgeService'
 
 describe('냉장고·레시피 화면의 주요 버튼', () => {
   let pinia
@@ -130,5 +132,27 @@ describe('냉장고·레시피 화면의 주요 버튼', () => {
     expect(router.currentRoute.value.path).toBe('/fridges')
     finishDelete(true)
     await flushPromises()
+  })
+
+  it('임박한 다른 구성원 재료 카드에서 구조 요청 동작을 제공한다', async () => {
+    const item={id:'milk',name:'우유',category:'유제품',storage:'냉장',zone:'personal',status:'임박',qty:1,days:2,label:'D-2',canClose:true}
+    wrapper=mount(ItemCard,{props:{item,rescue:true,editable:false}})
+    const request=wrapper.find('.rescue-link')
+    expect(request.exists()).toBe(true)
+    expect(request.text()).toContain('구조 요청')
+    await request.trigger('click')
+    expect(wrapper.emitted('rescue')?.[0]).toEqual([item])
+  })
+
+  it('식재료 수정은 저장 후 전체 데이터를 다시 읽지 않는다', async () => {
+    const item={id:'milk',name:'새 우유',qty:2,status:'보관'}
+    store.fridge={id:'fridge-1',name:'테스트 냉장고'}
+    store.items=[{id:'milk',name:'우유',qty:1,status:'보관'}]
+    vi.spyOn(fridgeService,'update').mockResolvedValue(item)
+    const refresh=vi.spyOn(store,'refresh').mockResolvedValue()
+    vi.spyOn(store,'activity').mockImplementation(()=>{})
+    await store.updateItem(item)
+    expect(refresh).not.toHaveBeenCalled()
+    expect(store.items[0]).toMatchObject(item)
   })
 })

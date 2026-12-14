@@ -46,4 +46,20 @@ describe('Firebase 품목 저장',()=>{
   expect(firestore.setDoc).toHaveBeenCalledWith({path:'fridges/fridge-1/items/item-3'},expect.objectContaining({name:'대파',createdAt:3000}))
   expect(firestore.updateDoc).not.toHaveBeenCalled()
  })
+
+ it('편집 저장은 존재 확인 읽기 없이 바로 부분 업데이트한다',async()=>{
+  const repo=new ItemRepository()
+  const item={id:'item-fast',name:'우유',qty:2,expiryDate:'2026-12-20',memo:'',status:'보관'}
+  await repo.update(item,'fridge-1')
+  expect(firestore.getDoc).not.toHaveBeenCalled()
+  expect(firestore.updateDoc).toHaveBeenCalledWith({path:'fridges/fridge-1/items/item-fast'},{name:'우유',qty:2,expiryDate:'2026-12-20',memo:'',status:'보관'})
+ })
+
+ it('신규 품목 저장은 존재 확인 읽기 없이 바로 생성한다',async()=>{
+  const repo=new ItemRepository()
+  const item={id:'item-fast-create',name:'대파',qty:1,expiryDate:'2026-12-20',memo:'',status:'보관'}
+  await repo.create(item,'fridge-1')
+  expect(firestore.getDoc).not.toHaveBeenCalled()
+  expect(firestore.setDoc).toHaveBeenCalledOnce()
+ })
 })

@@ -53,7 +53,9 @@ export const useAppStore=defineStore('app',{
    let resolveFirstAuth
    appInitialization=new Promise(resolve=>{resolveFirstAuth=resolve})
    if(this.eventUnsubscribe)this.eventUnsubscribe()
-   this.eventUnsubscribe=fridgeEvents.subscribe(()=>this.refresh())
+   // Firebase onSnapshot already updates items. Re-reading shopping/activity
+   // after each item write adds latency without improving the item screen.
+   this.eventUnsubscribe=fridgeEvents.subscribe(()=>{if(!firebaseEnabled)this.refresh()})
    if(firebaseEnabled){
     let firstAuth=true
     let authGeneration=0
@@ -66,9 +68,9 @@ export const useAppStore=defineStore('app',{
      if(!user){this.resetAccountState();this.ready=true;if(firstAuth){firstAuth=false;resolveFirstAuth()}return}
      this.ready=false;this.membershipStatus='loading';this.membershipError=''
      try{
-      await fridgeRepo.ensureUserProfile(this.user)
-      if(generation!==authGeneration)return
-      await this.refreshMemberships(user.uid)
+      const profileReady=fridgeRepo.ensureUserProfile(this.user)
+      const membershipsReady=this.refreshMemberships(user.uid)
+      await Promise.all([profileReady,membershipsReady])
       if(generation!==authGeneration)return
       this.membershipUnsubscribe=fridgeRepo.watchMemberships(user.uid,rows=>{if(this.user?.uid===user.uid&&generation===authGeneration)this.receiveMemberships(rows)},error=>{if(this.user?.uid===user.uid&&generation===authGeneration)this.notify(this.errorMessage(error,'소속 정보를 불러오지 못했어요.'))})
       this.joinRequestUnsubscribe=fridgeRepo.watchJoinRequests(user.uid,rows=>{if(this.user?.uid===user.uid&&generation===authGeneration)this.receiveJoinRequests(rows)},error=>{if(this.user?.uid===user.uid&&generation===authGeneration)this.notify(this.errorMessage(error,'가입 신청을 불러오지 못했어요.'))})
@@ -192,7 +194,7 @@ export const useAppStore=defineStore('app',{
    const displayName=String(value||'').trim()
    if(!displayName||displayName.length>30)throw new Error('표시 이름은 1~30자로 입력해 주세요.')
    try{
-    if(firebaseEnabled){await fridgeRepo.updateMemberDisplayNames(this.user.uid,displayName);await authRepository.updateDisplayName(this.user,displayName)}
+    if(firebaseEnabled)await Promise.all([fridgeRepo.updateMemberDisplayNames(this.user.uid,displayName),authRepository.updateDisplayName(this.user,displayName)])
     else{this.user={...this.user,displayName};localStorage.setItem('fridge-rescue-user',JSON.stringify(this.user));localStorage.setItem('fridge-rescue-user-name',displayName)}
     this.user={...this.user,displayName};this.notify('표시 이름을 변경했어요.')
    }catch(error){throw new Error(this.errorMessage(error,'표시 이름을 저장하지 못했어요.'))}
@@ -315,9 +317,9 @@ export const useAppStore=defineStore('app',{
    }catch(error){this.notify(this.errorMessage(error,'이름을 저장하지 못했어요.'))}
   },
   async addItem(input){const item=await fridgeService.add(input,this.user,this.fridge.id);this.items=[item,...this.items.filter(row=>row.id!==item.id)];this.activity('item-added',item);return item},
-  async closeItem(item,status){const working={...item},saveStatus=(updated,previousStatus)=>['소비','폐기','나눔','구조'].includes(updated.status)?fridgeService.close(updated,previousStatus,this.fridge.id):fridgeService.update(updated,this.fridge.id);await invoker.execute(new ItemStatusCommand(working,status,saveStatus));await this.refresh();this.activity(status,item)},
-  async undoLast(){try{const undone=await invoker.undo();if(!undone)return this.notify('되돌릴 작업이 없어요.');await this.refresh();this.notify('마지막 상태 변경을 되돌렸어요.')}catch(error){this.notify(this.errorMessage(error,'되돌리기에 실패했어요.'))}},
-  async updateItem(item){await fridgeService.update(item,this.fridge.id);await this.refresh();this.activity('수정',item)},
+  async closeItem(item,status){const working={...item},saveStatus=(updated,previousStatus)=>['소비','폐기','나눔','구조'].includes(updated.status)?fridgeService.close(updated,previousStatus,this.fridge.id):fridgeService.update(updated,this.fridge.id,{clearClosedAt:true});await invoker.execute(new ItemStatusCommand(working,status,saveStatus));Object.assign(item,working);if(!firebaseEnabled)await this.refresh();this.activity(status,item)},
+  async undoLast(){try{const command=invoker.history.at(-1);const undone=await invoker.undo();if(!undone)return this.notify('되돌릴 작업이 없어요.');if(command?.item){const current=this.items.find(item=>item.id===command.item.id);if(current)Object.assign(current,command.item)}if(!firebaseEnabled)await this.refresh();this.notify('마지막 상태 변경을 되돌렸어요.')}catch(error){this.notify(this.errorMessage(error,'되돌리기에 실패했어요.'))}},
+  async updateItem(item){await fridgeService.update(item,this.fridge.id);const current=this.items.find(row=>row.id===item.id);if(current)Object.assign(current,item);this.activity('수정',item)},
   activity(type,item){
    const fid=this.fridge?.id;if(!fid)return
    const entry={id:createId(),type,itemName:item.name,actor:this.user?.displayName||'나',at:Date.now()};this.activities.unshift(entry);this.activities=this.activities.slice(0,30)

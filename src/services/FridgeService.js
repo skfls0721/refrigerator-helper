@@ -6,16 +6,22 @@ export class FridgeService {
   async list(fridgeId) { return this.repository.list(fridgeId) }
   async add(input,user,fridgeId) {
     const item=ItemFactory.create(input.category,{...input,ownerId:user.uid,ownerName:user.displayName||user.email?.split('@')[0]||'나'})
-    await this.repository.save(item,fridgeId); fridgeEvents.publish({type:'item-added',item}); return item
+    if(this.repository.create)await this.repository.create(item,fridgeId)
+    else await this.repository.save(item,fridgeId)
+    fridgeEvents.publish({type:'item-added',item}); return item
   }
-  async update(item,fridgeId) {
+  async update(item,fridgeId,options) {
     if(!new ItemState(item.status).canEdit()) throw new Error('종료된 품목은 수정할 수 없어요.')
-    await this.repository.save(item,fridgeId); fridgeEvents.publish({type:'item-updated',item}); return item
+    if(this.repository.update)await this.repository.update(item,fridgeId,options)
+    else await this.repository.save(item,fridgeId)
+    fridgeEvents.publish({type:'item-updated',item}); return item
   }
   async close(item,previousStatus,fridgeId) {
     const status=new ItemState(previousStatus).transition(item.status).value
     const next={...item,status,closedAt:item.closedAt??Date.now()}
-    await this.repository.save(next,fridgeId); fridgeEvents.publish({type:'item-closed',item:next}); return next
+    if(this.repository.update)await this.repository.update(next,fridgeId)
+    else await this.repository.save(next,fridgeId)
+    fridgeEvents.publish({type:'item-closed',item:next}); return next
   }
   async sorted(items,by='expiry') { return new ItemSorter(SortStrategy[by]||SortStrategy.expiry).sort(items).map(item=>({...item,...expiryLabel(item)})) }
 }
