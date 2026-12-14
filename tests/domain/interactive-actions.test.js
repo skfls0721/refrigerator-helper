@@ -231,12 +231,13 @@ describe('냉장고·레시피 화면의 주요 버튼', () => {
     store.fridge={id:'fridge-1',name:'테스트 냉장고'}
     store.items=[item];store.requests=[request]
     let rejectWrite
-    vi.spyOn(RescueRepository.prototype,'resolve').mockImplementation(()=>new Promise((_,reject)=>{rejectWrite=reject}))
+    const resolve=vi.spyOn(RescueRepository.prototype,'resolve').mockImplementation(()=>new Promise((_,reject)=>{rejectWrite=reject}))
     vi.spyOn(store,'notify')
 
     const action=store.resolveRequest(request,true)
     expect(request.status).toBe('approved')
     expect(item.status).toBe('구조')
+    expect(resolve.mock.calls[0][3]).toMatchObject({status:'임박'})
     rejectWrite(new Error('write failed'))
     await action
     expect(request.status).toBe('pending')

@@ -384,10 +384,10 @@ export const useAppStore=defineStore('app',{
    if(request.status!=='pending')return this.notify('이미 처리된 요청이에요.')
    if(this.rescueBusyIds.includes(request.itemId))return
    this.rescueBusyIds=[...this.rescueBusyIds,request.itemId]
-   const previousStatus=request.status,previousResolver=request.resolvedBy,previousItem=item?{status:item.status,closedAt:item.closedAt}:null
+   const previousStatus=request.status,previousResolver=request.resolvedBy,previousItem=item?{...item}:null
    request.status=approved?'approved':'rejected';if(approved)request.resolvedBy=this.user?.uid;else delete request.resolvedBy
    if(approved&&item)Object.assign(item,{status:'구조',closedAt:Date.now()})
-   try{await rescueRepo.resolve(request,approved,this.fridge.id,item,this.user?.uid);if(approved&&item)this.activity('구조 승인',item);else if(!approved)this.activity('구조 거절',item||{id:request.itemId,name:request.itemName});this.notify(approved?'승인하고 구조를 완료했어요. 구조 점수가 반영됐어요.':'구조 요청을 거절했어요.')}
+   try{await rescueRepo.resolve(request,approved,this.fridge.id,previousItem,this.user?.uid);if(approved&&item)this.activity('구조 승인',item);else if(!approved)this.activity('구조 거절',item||{id:request.itemId,name:request.itemName});this.notify(approved?'승인하고 구조를 완료했어요. 구조 점수가 반영됐어요.':'구조 요청을 거절했어요.')}
    catch(error){request.status=previousStatus;if(previousResolver===undefined)delete request.resolvedBy;else request.resolvedBy=previousResolver;if(item&&previousItem)Object.assign(item,previousItem);this.notify(this.errorMessage(error,'요청 처리에 실패했어요.'))}
    finally{this.rescueBusyIds=this.rescueBusyIds.filter(id=>id!==request.itemId)}
   },
