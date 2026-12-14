@@ -164,6 +164,17 @@ describe('냉장고·레시피 화면의 주요 버튼', () => {
     expect(requestRescue).toHaveBeenCalledWith(expect.objectContaining({id:'yogurt'}))
   })
 
+  it('구조 센터는 공용·내 개인칸은 구조하기, 다른 사람 개인칸은 구조 요청으로 표시한다', () => {
+    const shared=mount(ItemCard,{props:{item:{id:'shared',name:'대파',zone:'shared',status:'임박',label:'D-1',badges:['임박','내 음식']},rescue:true,editable:true}})
+    expect(shared.find('.rescue-link').text()).toBe('구조하기 →')
+    expect(shared.findAll('.item-badges span').map(el=>el.text())).toEqual(['내 음식'])
+    expect(shared.find('.zone-dot').text()).toContain('공용')
+    const personal=mount(ItemCard,{props:{item:{id:'private',name:'요거트',zone:'personal',status:'임박',label:'D-1'},rescue:true,editable:false}})
+    expect(personal.find('.rescue-link').text()).toBe('구조 요청 →')
+    expect(personal.find('.zone-dot').text()).toContain('개인')
+    shared.unmount();personal.unmount()
+  })
+
   it('다른 대원의 개인칸 재료는 요청이 저장되고 소유자 승인 대기로 표시된다', async () => {
     const item={id:'private-food',name:'요거트',zone:'personal',ownerId:'another-user',ownerName:'사용자1',status:'임박'}
     store.user={uid:'test-user',displayName:'사용자2'}
@@ -189,23 +200,26 @@ describe('냉장고·레시피 화면의 주요 버튼', () => {
     expect(store.requests[0]).toMatchObject({status:'approved',resolvedBy:'test-user'})
     expect(item.status).toBe('구조')
     expect(save).toHaveBeenCalledWith(expect.objectContaining({status:'approved',resolvedBy:'test-user'}),'fridge-1',expect.objectContaining({completeItem:true}))
-    expect(store.notify).toHaveBeenCalledWith('공용칸 식재료를 구조했어요. 구조 점수가 반영됐어요.')
+    expect(store.notify).toHaveBeenCalledWith('공용칸 식재료를 바로 구조했어요. 요청자에게 10점이 반영돼요.')
   })
 
-  it('개인칸 소유자는 도움 요청을 보내고 다른 대원이 승인할 수 있다', async () => {
-    const item={id:'own-private',name:'요거트',zone:'personal',ownerId:'test-user',status:'임박'}
+  it('개인칸 소유자는 바로 구조하고 다른 대원은 소유자에게 요청한다', async () => {
+    const ownItem={id:'own-private',name:'요거트',zone:'personal',ownerId:'test-user',status:'임박'}
     store.user={uid:'test-user',displayName:'사용자1'}
     store.fridge={id:'fridge-1',name:'테스트 냉장고'}
-    store.items=[item]
-    vi.spyOn(RescueRepository.prototype,'save').mockResolvedValue()
-    vi.spyOn(RescueRepository.prototype,'resolve').mockResolvedValue()
+    store.items=[ownItem]
+    const save=vi.spyOn(RescueRepository.prototype,'save').mockResolvedValue()
     vi.spyOn(store,'activity').mockImplementation(()=>{})
-    await store.requestRescue(item)
-    expect(store.requests[0]).toMatchObject({requesterId:'test-user',itemOwnerId:'test-user',status:'pending'})
-    store.user={uid:'helper',displayName:'도움 대원'}
-    await store.resolveRequest(store.requests[0],true)
-    expect(store.requests[0]).toMatchObject({status:'approved',resolvedBy:'helper'})
-    expect(item.status).toBe('구조')
+    await store.requestRescue(ownItem)
+    expect(store.requests[0]).toMatchObject({requesterId:'test-user',itemOwnerId:'test-user',status:'approved',resolvedBy:'test-user'})
+    expect(ownItem.status).toBe('구조')
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({status:'approved'}),'fridge-1',expect.objectContaining({completeItem:true}))
+
+    const otherItem={id:'other-private',name:'우유',zone:'personal',ownerId:'owner',status:'임박'}
+    store.user={uid:'helper',displayName:'사용자2'}
+    store.items=[otherItem]
+    await store.requestRescue(otherItem)
+    expect(store.requests[0]).toMatchObject({itemId:'other-private',requesterId:'helper',status:'pending'})
   })
 
   it('식재료 수정은 저장 후 전체 데이터를 다시 읽지 않는다', async () => {

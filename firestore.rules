@@ -119,7 +119,7 @@ service cloud.firestore {
         }
         allow create: if member(fid) && request.resource.data.requesterId == request.auth.uid && request.resource.data.itemId == rid && request.resource.data.itemOwnerId == get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.ownerId && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.status in ['보관','임박','만료'] && (
           (request.resource.data.status == 'pending' && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'personal') ||
-          (request.resource.data.status == 'approved' && request.resource.data.resolvedBy == request.auth.uid && request.resource.data.itemOwnerId != request.auth.uid && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'shared' && getAfter(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.status == '구조' && getAfter(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.closedAt is int)
+          (request.resource.data.status == 'approved' && request.resource.data.resolvedBy == request.auth.uid && (get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'shared' || (get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'personal' && request.resource.data.requesterId == request.auth.uid && request.resource.data.itemOwnerId == request.auth.uid)) && getAfter(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.status == '구조' && getAfter(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.closedAt is int)
         );
         allow update: if member(fid) && (
           (resource.data.itemOwnerId == request.auth.uid &&
