@@ -63,10 +63,13 @@ describe('로그인 세션별 냉장고 소속 복원',()=>{
 
   await store.logout()
   await session.onUser(null)
+  session.calls=[]
   await session.onUser({uid:'alice',email:'alice@example.test',displayName:'Alice'})
   expect(store.memberships.map(row=>row.fid)).toEqual(['fridge-a','fridge-b','fridge-c'])
   expect(store.selectedFridgeId).toBe('fridge-b')
   expect(store.membership.fid).toBe('fridge-b')
+  expect(store.fridge.id).toBe('fridge-b')
+  expect(session.calls).toContain('item-watch')
  })
 
  it('소속·신청 컬렉션 그룹 조회에 필요한 두 인덱스 범위를 선언한다',()=>{

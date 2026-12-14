@@ -132,6 +132,10 @@ export const useAppStore=defineStore('app',{
     if(this.fridge)this.fridge={...this.fridge,name:selected.fridgeName||this.fridge.name}
     this.membershipStatus='member'
     if(memberships.length===1&&!this.fridge)this.selectFridge(selected.fid).catch(error=>this.notify(this.errorMessage(error,'냉장고를 열지 못했어요.')))
+    // On a reload a remembered fridge can be selected before its fridge data
+    // and live listeners exist. Restore the selection even when the user has
+    // several memberships; otherwise the page can stay empty until navigation.
+    else if(this.fridge?.id!==selected.fid)this.selectFridge(selected.fid).catch(error=>this.notify(this.errorMessage(error,'냉장고를 열지 못했어요.')))
     return
    }
    if(this.membership||this.fridge)this.clearSelectedFridge()
