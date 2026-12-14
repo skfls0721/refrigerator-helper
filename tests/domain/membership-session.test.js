@@ -38,6 +38,7 @@ vi.mock('../../src/domain/events',()=>({fridgeEvents:{subscribe:vi.fn(()=>vi.fn(
 describe('로그인 세션별 냉장고 소속 복원',()=>{
  beforeEach(()=>{
   localStorage.clear()
+  sessionStorage.clear()
   session.onUser=null;session.rowsByUid={};session.requestsByUid={};session.profileGates={};session.calls=[];session.itemErrors=[];session.itemWatchers=[];session.itemCacheOnly=false
   setActivePinia(createPinia())
   vi.resetModules()
