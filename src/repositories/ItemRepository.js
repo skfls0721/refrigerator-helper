@@ -41,6 +41,6 @@ export class ItemRepository {
   }
   watch(fridgeId,onItems,onError) {
     if(!firebaseEnabled) return () => {}
-    return onSnapshot(query(collection(db,'fridges',fridgeId,'items'),orderBy('expiryDate')),snap=>onItems(snap.docs.map(ItemAdapter.fromDocument)),onError)
+    return onSnapshot(query(collection(db,'fridges',fridgeId,'items'),orderBy('expiryDate')),{includeMetadataChanges:true},snap=>onItems(snap.docs.map(ItemAdapter.fromDocument),{fromCache:snap.metadata.fromCache}),onError)
   }
 }

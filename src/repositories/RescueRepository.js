@@ -15,11 +15,11 @@ export class RescueRepository {
   // avoids the extra read round trip of a transaction while still rejecting duplicates.
   await setDoc(ref,data)
  }
- async resolve(request,approved,fridgeId,item=null){
+ async resolve(request,approved,fridgeId,item=null,resolverId=null){
   const status=approved?'approved':'rejected',key=this.key(fridgeId)
-  if(!firebaseEnabled){const rows=JSON.parse(localStorage.getItem(key)||'[]').map(row=>row.itemId===request.itemId?{...row,status}:row);localStorage.setItem(key,JSON.stringify(rows));if(approved&&item){const itemKey=`fridge-rescue-items-${fridgeId}`,items=JSON.parse(localStorage.getItem(itemKey)||'[]');localStorage.setItem(itemKey,JSON.stringify(items.map(row=>row.id===request.itemId?{...row,status:'구조',closedAt:Date.now()}:row)))}return}
+  if(!firebaseEnabled){const rows=JSON.parse(localStorage.getItem(key)||'[]').map(row=>row.itemId===request.itemId?{...row,status,...(approved&&resolverId?{resolvedBy:resolverId}:{})}:row);localStorage.setItem(key,JSON.stringify(rows));if(approved&&item){const itemKey=`fridge-rescue-items-${fridgeId}`,items=JSON.parse(localStorage.getItem(itemKey)||'[]');localStorage.setItem(itemKey,JSON.stringify(items.map(row=>row.id===request.itemId?{...row,status:'구조',closedAt:Date.now()}:row)))}return}
   const batch=writeBatch(db),rescueRef=doc(db,'fridges',fridgeId,'rescues',request.itemId)
-  batch.update(rescueRef,{status})
+  batch.update(rescueRef,{status,...(approved&&resolverId?{resolvedBy:resolverId}:{})})
   if(approved)batch.update(doc(db,'fridges',fridgeId,'items',request.itemId),{status:'구조',closedAt:Date.now()})
   await batch.commit()
  }

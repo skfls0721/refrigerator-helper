@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const session=vi.hoisted(()=>({onUser:null,rowsByUid:{},requestsByUid:{},profileGates:{},calls:[],itemErrors:[]}))
+const session=vi.hoisted(()=>({onUser:null,rowsByUid:{},requestsByUid:{},profileGates:{},calls:[],itemErrors:[],itemWatchers:[],itemCacheOnly:false}))
 
 vi.mock('../../src/firebase',()=>({firebaseEnabled:true,demoEnabled:false}))
 vi.mock('../../src/repositories/AuthRepository',()=>({authRepository:{
@@ -15,7 +15,7 @@ vi.mock('../../src/services/FridgeService',()=>({fridgeService:{
  list:vi.fn(async()=>{session.calls.push('item-list');return[]}),
 }}))
 vi.mock('../../src/repositories/ItemRepository',()=>({ItemRepository:class {
- watch=vi.fn((fid,onItems,onError)=>{session.calls.push('item-watch');session.itemErrors.push({fid,onError});onItems([]);return vi.fn()})
+ watch=vi.fn((fid,onItems,onError)=>{session.calls.push('item-watch');session.itemErrors.push({fid,onError});session.itemWatchers.push(onItems);onItems([],{fromCache:session.itemCacheOnly});return vi.fn()})
 }}))
 vi.mock('../../src/repositories/FridgeRepository',()=>({FridgeRepository:class {
  ensureUserProfile=vi.fn(async user=>session.profileGates?.[user.uid]?.promise)
@@ -38,7 +38,7 @@ vi.mock('../../src/domain/events',()=>({fridgeEvents:{subscribe:vi.fn(()=>vi.fn(
 describe('로그인 세션별 냉장고 소속 복원',()=>{
  beforeEach(()=>{
   localStorage.clear()
-  session.onUser=null;session.rowsByUid={};session.requestsByUid={};session.profileGates={};session.calls=[];session.itemErrors=[]
+  session.onUser=null;session.rowsByUid={};session.requestsByUid={};session.profileGates={};session.calls=[];session.itemErrors=[];session.itemWatchers=[];session.itemCacheOnly=false
   setActivePinia(createPinia())
   vi.resetModules()
  })
@@ -110,6 +110,21 @@ describe('로그인 세션별 냉장고 소속 복원',()=>{
   await store.selectFridge('fridge-a')
 
   expect(session.calls).toEqual(['members-watch','join-watch','item-watch','shopping-read','activity-read'])
+  expect(store.fridgeLoading).toBe(false)
+ })
+
+ it('새로고침 직후 빈 캐시 스냅샷은 실제 빈 목록으로 처리하지 않고 서버 확인까지 로딩을 유지한다',async()=>{
+  session.rowsByUid={alice:[{fid:'fridge-a',uid:'alice',role:'owner',fridgeName:'A'}]}
+  session.itemCacheOnly=true
+  const {useAppStore}=await import('../../src/stores/app')
+  const store=useAppStore()
+  const initializing=store.init()
+  await session.onUser({uid:'alice',email:'alice@example.test',displayName:'Alice'})
+  await initializing
+
+  expect(store.fridgeLoading).toBe(true)
+  expect(store.items).toEqual([])
+  session.itemWatchers.at(-1)([],{fromCache:false})
   expect(store.fridgeLoading).toBe(false)
  })
 

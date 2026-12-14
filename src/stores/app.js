@@ -168,7 +168,7 @@ export const useAppStore=defineStore('app',{
    const guard=fn=>rows=>{if(this.selectedFridgeId===selectedId)fn(rows)}
    this.membersUnsubscribe=fridgeRepo.watchMembers(selectedId,guard(rows=>{this.members=rows}),error=>{if(this.selectedFridgeId===selectedId)this.notify(this.errorMessage(error,'구성원 목록을 실시간으로 동기화하지 못했어요.'))})
    if(this.membership?.role==='owner')this.ownerRequestsUnsubscribe=fridgeRepo.watchPendingJoinRequests(selectedId,guard(rows=>{this.joinRequests=rows}),error=>{if(this.selectedFridgeId===selectedId)this.notify(this.errorMessage(error,'신청 목록을 불러오지 못했어요.'))})
-   this.unsubscribe=itemRepo.watch(selectedId,guard(rows=>{this.items=rows;this.fridgeLoading=false}),error=>{if(this.selectedFridgeId===selectedId){this.fridgeLoading=false;this.notify(this.errorMessage(error,'실시간 동기화에 실패했어요.'))}})
+   this.unsubscribe=itemRepo.watch(selectedId,(rows,{fromCache=false}={})=>{if(this.selectedFridgeId!==selectedId)return;if(rows.length||!fromCache)this.items=rows;if(!fromCache)this.fridgeLoading=false},error=>{if(this.selectedFridgeId===selectedId){this.fridgeLoading=false;this.notify(this.errorMessage(error,'실시간 동기화에 실패했어요.'))}})
    this.rescueUnsubscribe=rescueRepo.watch(selectedId,guard(rows=>{this.requests=rows}),error=>{if(this.selectedFridgeId===selectedId)this.notify(this.errorMessage(error,'구조 요청을 실시간으로 동기화하지 못했어요.'))})
    if(firebaseEnabled)this.loadExtras(selectedId)
   },
@@ -336,26 +336,27 @@ export const useAppStore=defineStore('app',{
   async clearCompletedShopping(){if(this.shoppingBusy)return;this.shoppingBusy=true;const completed=this.shopping.filter(item=>item.done);try{await fridgeRepo.removeCompletedShopping(completed,this.fridge.id);this.shopping=this.shopping.filter(item=>!item.done)}catch(error){this.notifyWithRetry(this.errorMessage(error,'완료 항목을 정리하지 못했어요.'),()=>this.clearCompletedShopping())}finally{this.shoppingBusy=false}},
   async requestRescue(item){
    if(!['임박','만료'].includes(item.status))return this.notify('임박한 식재료만 구조를 요청할 수 있어요.')
-   if(item.ownerId===this.user?.uid){try{await this.closeItem(item,'구조');this.notify('내 식재료를 구조 처리했어요.')}catch(error){this.notify(this.errorMessage(error,'구조 처리에 실패했어요.'))}return}
-   if(item.zone==='personal')return this.notify('개인칸 식재료는 등록한 사람만 구조할 수 있어요.')
+   const ownerRequested=item.ownerId===this.user?.uid
+   if(ownerRequested&&item.zone!=='personal')return this.notify('내 공용칸 식재료는 직접 구조 요청할 수 없어요.')
    if(this.rescueBusyIds.includes(item.id))return
    if(this.requests.some(row=>row.itemId===item.id&&row.status==='pending'))return this.notify('이미 진행 중인 구조 요청이 있어요.')
    const storedItem=this.items.find(row=>row.id===item.id)
    if(!storedItem)return this.notify('식재료를 찾을 수 없어요. 새로고침한 뒤 다시 시도해 주세요.')
-   const original={...storedItem},completeItem=item.zone==='shared',request={itemId:item.id,itemOwnerId:item.ownerId,itemName:item.name,requesterId:this.user.uid,requester:this.user.displayName,status:completeItem?'approved':'pending',createdAt:Date.now(),saving:true}
+   const original={...storedItem},completeItem=false,request={itemId:item.id,itemOwnerId:item.ownerId,itemName:item.name,requesterId:this.user.uid,requester:this.user.displayName,status:'pending',createdAt:Date.now(),saving:true}
    this.rescueBusyIds=[...this.rescueBusyIds,item.id]
    this.requests=[request,...this.requests.filter(row=>row.itemId!==item.id)]
-   if(completeItem)Object.assign(storedItem,{status:'구조',closedAt:Date.now()})
-   try{await rescueRepo.save(request,this.fridge.id,{completeItem,item:storedItem});const current=this.requests.find(row=>row.itemId===item.id);if(current)current.saving=false;if(completeItem){this.activity('구조',storedItem);this.notify('구조 성공! 10점이 적립됐어요 🎉')}else{this.activity('구조 요청',storedItem);this.notify('주인에게 구조 요청을 보냈어요.')}}
+   try{await rescueRepo.save(request,this.fridge.id,{completeItem,item:storedItem});const current=this.requests.find(row=>row.itemId===item.id);if(current)current.saving=false;this.activity('구조 요청',storedItem);this.notify(ownerRequested?'대원에게 구조 도움을 요청했어요.':item.zone==='shared'?'구조 요청을 보냈어요. 식재료가 승인되면 구조 완료돼요.':'주인에게 구조 요청을 보냈어요.')}
    catch(error){this.requests=this.requests.filter(row=>row.itemId!==item.id);Object.assign(storedItem,original);this.notify(this.errorMessage(error,'구조 요청을 저장하지 못했어요.'))}
    finally{this.rescueBusyIds=this.rescueBusyIds.filter(id=>id!==item.id)}
   },
   async resolveRequest(request,approved){
-   if(request.itemOwnerId!==this.user?.uid)return this.notify('식재료를 등록한 사람만 구조 요청을 처리할 수 있어요.')
-   const item=this.items.find(row=>row.id===request.itemId);if(request.status!=='pending')return this.notify('이미 처리된 요청이에요.')
+   const item=this.items.find(row=>row.id===request.itemId)
+   const canResolve=request.itemOwnerId===this.user?.uid||(request.requesterId===request.itemOwnerId&&request.requesterId!==this.user?.uid)||(item?.zone==='shared'&&request.requesterId!==this.user?.uid)
+   if(!canResolve)return this.notify('이 구조 요청을 처리할 권한이 없어요.')
+   if(request.status!=='pending')return this.notify('이미 처리된 요청이에요.')
    if(this.rescueBusyIds.includes(request.itemId))return
    this.rescueBusyIds=[...this.rescueBusyIds,request.itemId]
-   try{await rescueRepo.resolve(request,approved,this.fridge.id,item);request.status=approved?'approved':'rejected';if(approved&&item){Object.assign(item,{status:'구조',closedAt:Date.now()});this.activity('구조 승인',item)}else if(!approved)this.activity('구조 거절',item||{id:request.itemId,name:request.itemName});this.notify(approved?'구조 요청을 승인했어요.':'구조 요청을 거절했어요.')}
+   try{await rescueRepo.resolve(request,approved,this.fridge.id,item,this.user?.uid);request.status=approved?'approved':'rejected';if(approved)request.resolvedBy=this.user?.uid;if(approved&&item){Object.assign(item,{status:'구조',closedAt:Date.now()});this.activity('구조 승인',item)}else if(!approved)this.activity('구조 거절',item||{id:request.itemId,name:request.itemName});this.notify(approved?'승인하고 구조를 완료했어요. 구조 점수가 반영됐어요.':'구조 요청을 거절했어요.')}
    catch(error){this.notify(this.errorMessage(error,'요청 처리에 실패했어요.'))}
    finally{this.rescueBusyIds=this.rescueBusyIds.filter(id=>id!==request.itemId)}
   },
