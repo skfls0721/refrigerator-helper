@@ -169,10 +169,12 @@ describe('냉장고·레시피 화면의 주요 버튼', () => {
     expect(shared.find('.rescue-link').text()).toBe('구조하기 →')
     expect(shared.findAll('.item-badges span').map(el=>el.text())).toEqual(['내 음식'])
     expect(shared.find('.zone-dot').text()).toContain('공용')
-    const personal=mount(ItemCard,{props:{item:{id:'private',name:'요거트',zone:'personal',status:'임박',label:'D-1'},rescue:true,editable:false}})
+    const personal=mount(ItemCard,{props:{item:{id:'private',name:'요거트',zone:'personal',status:'임박',label:'D-1'},rescue:true,editable:false,rescueOwner:false}})
     expect(personal.find('.rescue-link').text()).toBe('구조 요청 →')
     expect(personal.find('.zone-dot').text()).toContain('개인')
-    shared.unmount();personal.unmount()
+    const ownerPersonal=mount(ItemCard,{props:{item:{id:'own-private',name:'아이스크림',zone:'personal',status:'임박',label:'D-1'},rescue:true,editable:true,rescueOwner:true}})
+    expect(ownerPersonal.find('.rescue-link').text()).toBe('구조하기 →')
+    shared.unmount();personal.unmount();ownerPersonal.unmount()
   })
 
   it('다른 대원의 개인칸 재료는 요청이 저장되고 소유자 승인 대기로 표시된다', async () => {
