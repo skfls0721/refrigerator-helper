@@ -7,35 +7,49 @@
 - 배포 주소: http://s.jedutools.io:21135/#/ (JCloud, HTTP)
 - 과목: 2026학년도 초급프로젝트 Term Project (자유주제 웹서비스)
 - 제작: 컴퓨터인공지능학부 202323035 홍나린 (개인 프로젝트)
+- 테스트 계정은 저장소에 적지 않았고 LMS 제출란에 기재했습니다.
 
-### 최신 배포 및 수정 기록 (2026-12-15)
+![냉장고 대시보드](docs/evidence/ui-capture-23.png)
 
-- 보관 위치 수정이 성공 안내만 뜨고 저장되지 않던 문제를 수정했습니다. 원인은 Firestore Rules가 `zone` 변경을 허용 목록에 포함하면서도 기존 값과 동일해야 한다고 검사하던 조건이었습니다. 이 조건을 제거하고, 보관 위치 변경은 품목 등록자만 할 수 있도록 유지했습니다.
-- 프런트엔드 수정 `55b19ca`와 Rules 수정 `6756bb7`을 반영해 JCloud release `44fa3da-20261215132456` 및 Firebase Firestore Rules를 배포했습니다.
-- 배포 페이지와 정적 JS/CSS 파일이 HTTP 200으로 응답하는 것을 확인했습니다. 공용↔개인 보관 위치를 실제 화면에서 바꾼 뒤 새로고침해 유지되는지 확인하는 기능 캡처는 이 배포에서 다시 촬영해야 합니다.
-- 코드 커밋 `6756bb7`의 [GitHub Actions 실행 #49461232593](https://github.com/skfls0721/refrigerator-helper/actions/runs/49461232593)에서 단위 테스트 82개, Firestore Rules 테스트 44개, 프로덕션 빌드가 통과했습니다.
+## 목차
 
-## 화면
-
-2026-12-15에 제공된 증거화면 ZIP의 냉장고 대시보드 캡처입니다.
-
-![2026-12-15 냉장고 대시보드](docs/evidence/ui-capture-23.png)
+[주요 기능](#주요-기능) · [서비스 규칙](#서비스-규칙) · [화면 경로](#화면-경로-hash-router) · [기술 스택](#기술-스택) · [시작하기](#시작하기) · [테스트와 빌드](#테스트와-빌드) · [프로젝트 구조](#프로젝트-구조) · [데이터 구조](#데이터-구조) · [접근 권한](#접근-권한-요약) · [디자인 패턴](#적용한-디자인-패턴-13종) · [JCloud 배포](#jcloud-배포) · [제한사항](#제한사항) · [증거 화면](#증거-화면) · [개발 과정과 AI 활용](#개발-과정과-ai-활용)
 
 ## 주요 기능
 
 | 영역 | 기능 |
 |---|---|
 | 인증 | 이메일·비밀번호 회원가입/로그인/로그아웃, 새로고침 후 로그인 복원, 라우터 가드 |
-| 냉장고·가입 | 냉장고 생성, 초대 코드 신청, 주인 승인·거절, 구성원 관리, 한 계정이 여러 냉장고에 소속 |
-| 품목 | 등록·수정, 소비/폐기/나눔/구조 상태 기록, 유통기한 임박 판정, 정렬·검색 |
+| 냉장고·가입 | 냉장고 생성·이름 변경·삭제(주인만), 초대 코드 신청, 주인 승인·거절, 구성원 관리, 한 계정이 여러 냉장고에 소속 |
+| 품목 | 등록·수정, 소비/폐기/나눔/구조 상태 기록, 유통기한 임박 판정, 정렬·검색, 공용↔개인 칸 변경(등록자) |
 | 구조 요청 | 임박 식재료 구조, 공용칸 즉시 구조, 개인칸 요청과 소유자 승인·거절, 소유자의 개인칸 직접 구조, 구조 완료 뒤 10점 반영 |
 | 장보기·통계 | 장보기 목록, 활동 기록, 낭비율 통계, 보유 재료 기반 레시피 추천 |
 | 냉털 광장 | 글 작성·수정·삭제, 재료 검색·정렬, 좋아요, 댓글, 신고 (읽기는 로그인 없이 가능) |
 | 보완 | 알림 센터, 표시 이름 변경, 오프라인 안내, 404 화면 |
 
-임박 기준은 냉장 D-3 이내, 냉동 D-14 이내, 실온 D-7 이내입니다. 기준은 냉장고와 구조 요청 화면에 안내합니다. 임박 식재료는 구조 요청 화면에 모입니다. 공용칸은 구성원이 구조하기를 누르면 요청 승인 단계 없이 식재료가 즉시 구조 처리되고 요청자에게 10점이 반영됩니다. 개인칸은 소유자가 직접 구조할 수 있습니다. 다른 구성원이 개인칸을 요청하면 소유자가 승인해야 식재료가 구조 처리되고 요청자에게 10점이 반영됩니다. 소유자가 본인 개인칸을 구조 요청한 경우에는 다른 구성원이 처리할 수 있습니다. 개인칸 요청 승인과 식재료 종료는 같은 Firestore batch로 저장하며, 구조 완료 전에는 점수가 오르지 않습니다. 품목은 삭제하지 않고 종료 상태로 보존하며, 소비·폐기·나눔은 처리 후 60초 안에 되돌릴 수 있습니다.
+## 서비스 규칙
 
-새로고침 뒤에는 같은 브라우저 탭의 세션 캐시에서 계정·냉장고별 식재료를 먼저 표시하고 Firestore 실시간 구독으로 최신 목록을 갱신합니다. 서버 동기화 중에도 화면 전체를 로딩 화면으로 막지 않습니다. 로그아웃·계정 전환 시 세션 캐시를 비웁니다. 구조 요청은 구조 센터의 임박 품목 목록에서 바로 보낼 수 있습니다.
+**임박 기준**: 냉장 D-3 이내, 냉동 D-14 이내, 실온 D-7 이내입니다. 기준은 냉장고와 구조 요청 화면에 안내하고, 임박 식재료는 구조 요청 화면에 모입니다.
+
+**구조 요청**
+
+| 상황 | 처리 |
+|---|---|
+| 공용칸 | 구성원이 구조하기를 누르면 승인 단계 없이 즉시 구조 처리되고 요청자에게 10점이 반영됩니다. |
+| 개인칸, 소유자 | 소유자는 직접 구조할 수 있습니다. |
+| 개인칸, 다른 구성원 | 요청을 보내면 대기 상태가 되고, 소유자가 승인해야 구조 처리되며 요청자에게 10점이 반영됩니다. 거절되면 품목은 그대로입니다. |
+| 소유자 본인의 개인칸 구조 요청 | 다른 구성원이 처리할 수 있습니다. |
+
+- 개인칸 요청 승인과 식재료 종료는 같은 Firestore batch로 저장합니다.
+- 점수는 구조가 완료된 요청자에게만 반영됩니다. 대기·거절 상태에서는 오르지 않습니다.
+
+**품목 상태**
+
+- 품목은 삭제하지 않고 소비·폐기·나눔·구조 중 하나의 종료 상태로 보존합니다. 낭비율과 구조 점수가 이 이력으로 계산되기 때문입니다.
+- 종료된 품목은 수정할 수 없습니다. 소비·폐기·나눔은 처리 후 60초 안에 되돌릴 수 있고, 구조 완료는 되돌릴 수 없습니다.
+- 냉장고는 주인이 삭제할 수 있습니다. 냉장고 문서와 하위 컬렉션, 초대 코드를 함께 지웁니다.
+
+**새로고침 동작**: 같은 브라우저 탭의 세션 캐시에서 계정·냉장고별 식재료를 먼저 표시하고 Firestore 실시간 구독으로 최신 목록을 갱신합니다. 서버 동기화 중에도 화면 전체를 로딩 화면으로 막지 않으며, 로그아웃·계정 전환 시 세션 캐시를 비웁니다.
 
 ## 화면 경로 (Hash Router)
 
@@ -63,7 +77,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Node.js 20 이상(CI는 22)을 사용합니다. Firebase Console에서 프로젝트와 웹 앱을 만들고 Authentication의 이메일/비밀번호와 Firestore를 켭니다.
+Node.js 20 이상을 사용합니다(로컬 개발은 v24, CI는 22). Firebase Console에서 프로젝트와 웹 앱을 만들고 Authentication의 이메일/비밀번호와 Firestore를 켭니다.
 
 | 환경 변수 | 설명 |
 |---|---|
@@ -73,6 +87,12 @@ Node.js 20 이상(CI는 22)을 사용합니다. Firebase Console에서 프로젝
 - `.env.local`은 저장소에 커밋하지 않습니다. 클라이언트 설정에는 비밀키를 넣지 않습니다.
 - 데모 모드는 개발 서버(`npm run dev`) 또는 `VITE_ALLOW_DEMO=true`일 때만 켜집니다. 데이터는 브라우저 `localStorage`에만 저장되고 Firebase와 동기화되지 않습니다.
 - 운영 빌드에서 Firebase 설정이 없으면 데모로 조용히 넘어가지 않고 설정 오류 화면을 보여 줍니다.
+
+Rules와 색인은 아래 명령으로 적용합니다(프로젝트 ID `refrigerator-helper-personal`).
+
+```bash
+npx firebase deploy --only firestore:rules,firestore:indexes --project refrigerator-helper-personal
+```
 
 ## 테스트와 빌드
 
@@ -92,41 +112,14 @@ npm run seed:emulator    # 다른 터미널에서 실행: 주인·구성원·대
 
 시드 스크립트는 `demo-fridge-rescue` 에뮬레이터 데이터만 초기화합니다.
 
-| 검증 | 최신 확인 결과 | 위치 |
+| 검증 | 최신 확인 결과 (2026-12-15) | 위치 |
 |---|---|---|
-| 단위 테스트 | 15개 파일, 82개 통과 (2026-12-15) | `tests/domain/` |
-| Rules 테스트 | 44개 통과 (2026-12-15, GitHub Actions) | `tests/rules/firestore.rules.test.js` |
-| 빌드·배포 | 프로덕션 빌드 및 Firebase Rules 배포 성공. JCloud release `44fa3da-20261215132456` 배포 완료; 배포 경로·페이지·JS/CSS HTTP 200 확인 | `npm run build`, `deploy/jcloud-deploy.sh` |
-| 처리 지연 개선 | 재료 등록·수정, 소비·구조, 가입·요청 처리, 장보기, 광장 좋아요·댓글은 저장 대기 중 화면을 먼저 갱신하고 실패하면 되돌림. 완료 장보기 일괄 삭제는 Firestore batch로 처리. 전체 재조회로 인한 쓰기 뒤 지연 제거 | `src/stores/app.js`, `src/repositories/FridgeRepository.js`, `src/views/CommunityView.vue` |
+| 단위 테스트 | 15개 파일, 82개 통과 | `tests/domain/` |
+| Rules 테스트 | 44개 통과 (GitHub Actions) | `tests/rules/firestore.rules.test.js` |
+| 빌드·배포 | 프로덕션 빌드 성공, Firebase Rules 게시, JCloud release `44fa3da-20261215132456` 배포(배포 경로·페이지·JS/CSS HTTP 200) | `npm run build`, `deploy/jcloud-deploy.sh` |
+| 처리 지연 개선 | 재료 등록·수정, 소비·구조, 가입·요청 처리, 장보기, 광장 좋아요·댓글은 저장 대기 중 화면을 먼저 갱신하고 실패하면 되돌립니다. 완료 장보기 일괄 삭제는 Firestore batch로 처리하고, 전체 재조회로 인한 쓰기 뒤 지연을 없앴습니다. | `src/stores/app.js`, `src/repositories/FridgeRepository.js`, `src/views/CommunityView.vue` |
 
-GitHub Actions(`.github/workflows/ci.yml`)는 `main` push, `feature/**`·`fix/**` push, `main` 대상 PR에서 `npm ci → npm test → npm run test:rules → npm run build`를 실행합니다. 현재 코드 커밋 `6756bb7`의 `main` 실행에서 네 단계가 모두 통과했습니다: [Actions 실행 #49461232593](https://github.com/skfls0721/refrigerator-helper/actions/runs/49461232593).
-
-### 최종 증거 화면
-
-2026-12-15 검증 화면입니다. 단위 테스트 82개, Firestore Rules 테스트 44개, 프로덕션 빌드가 통과했습니다. 앱 기능 캡처는 이전 배포본에서 촬영했으므로, 보관 위치 전환 수정은 새 배포본에서 다시 촬영해야 합니다.
-
-| 증거 | 화면 |
-| --- | --- |
-| 단위·Rules 테스트 및 빌드 | ![테스트와 빌드 결과](docs/evidence/tests-build.png) |
-| 최종 코드 커밋의 GitHub Actions 통과 | ![GitHub Actions](docs/evidence/github-actions.png) |
-| 병합된 Pull requests | ![Closed Pull requests](docs/evidence/closed-pull-requests.png) |
-| 종료된 Issues | ![Closed issues](docs/evidence/closed-issues.png) |
-| Firebase Authentication 승인 도메인 | ![Firebase 승인 도메인](docs/evidence/firebase-auth-domain.png) |
-| Firestore Rules 게시 화면 | ![Firestore Rules](docs/evidence/firestore-rules.png) |
-| 삭제 테스트 냉장고 생성 및 앱 ID | ![앱의 삭제 테스트 냉장고](docs/evidence/delete-test-fridge-app.png) |
-| 삭제 전 같은 ID의 Firestore 문서 | ![Firestore의 삭제 테스트 냉장고 문서](docs/evidence/delete-test-fridge-firestore.png) |
-| 삭제 후 같은 ID가 사라진 Firestore 목록 | ![삭제 후 Firestore 목록](docs/evidence/delete-test-fridge-firestore-after.png) |
-
-삭제 전 앱 주소와 Firestore 문서의 ID가 `5970376f-0bb9-4639-bd41-18f61d6483ab`로 일치하며, 삭제 후 캡처에서는 같은 `fridges` 컬렉션 목록에 해당 ID가 더 이상 보이지 않는 것을 확인했습니다.
-
-제공받은 증거화면 ZIP에서 앱 화면 21장과 배포·검증 화면을 저장소에 반영했습니다. 아래 앱 화면은 2026-12-15 11:50–11:59 촬영분이며, 13:24의 최종 JCloud 배포보다 앞서 찍혔습니다. 따라서 보관 위치 수정이 실제 저장되는 장면은 최종 배포 후 별도 증거로 추가해야 합니다. 번호 파일은 원본 이미지를 그대로 보존합니다.
-
-| 캡처 | 파일 |
-| --- | --- |
-| 11–15 | [11](docs/evidence/ui-capture-11.png) · [12](docs/evidence/ui-capture-12.png) · [13](docs/evidence/ui-capture-13.png) · [14](docs/evidence/ui-capture-14.png) · [15](docs/evidence/ui-capture-15.png) |
-| 16–20 | [16](docs/evidence/ui-capture-16.png) · [17](docs/evidence/ui-capture-17.png) · [18](docs/evidence/ui-capture-18.png) · [19](docs/evidence/ui-capture-19.png) · [20](docs/evidence/ui-capture-20.png) |
-| 21–25 | [21](docs/evidence/ui-capture-21.png) · [22](docs/evidence/ui-capture-22.png) · [23](docs/evidence/ui-capture-23.png) · [24](docs/evidence/ui-capture-24.png) · [25](docs/evidence/ui-capture-25.png) |
-| 26–31 | [26](docs/evidence/ui-capture-26.png) · [27](docs/evidence/ui-capture-27.png) · [28](docs/evidence/ui-capture-28.png) · [29](docs/evidence/ui-capture-29.png) · [30](docs/evidence/ui-capture-30.png) · [31](docs/evidence/ui-capture-31.png) |
+GitHub Actions(`.github/workflows/ci.yml`)는 `main` push, `feature/**`·`fix/**` push, `main` 대상 PR에서 `npm ci → npm test → npm run test:rules → npm run build`를 실행합니다. 코드 커밋 `6756bb7`의 `main` 실행([#49461232593](https://github.com/skfls0721/refrigerator-helper/actions/runs/49461232593))에서 네 단계가 모두 통과했습니다.
 
 ## 프로젝트 구조
 
@@ -143,6 +136,7 @@ src/
 tests/domain/            단위·구조 테스트 (architecture.test.js가 계층 규칙 검사)
 tests/rules/             Firestore Rules 에뮬레이터 테스트
 deploy/                  JCloud 배포 스크립트·Nginx 설정
+docs/evidence/           검증·배포·화면 증거 캡처
 firestore.rules          Security Rules
 ```
 
@@ -152,15 +146,15 @@ firestore.rules          Security Rules
 
 ```text
 users/{uid}                         displayName
-inviteCodes/{code}                  fridgeId, fridgeName, createdBy
-fridges/{fid}                       name, ownerId, createdAt
-  joinRequests/{uid}                uid, displayName, code, status, requestedAt
-  members/{uid}                     uid, displayName, role, joinedAt
+inviteCodes/{code}                  fridgeId, fridgeName, createdBy, createdAt
+fridges/{fid}                       name, ownerId, createdAt, inviteCode
+  joinRequests/{uid}                uid, displayName, code, fridgeName, status, requestedAt
+  members/{uid}                     uid, displayName, fridgeName, role, joinedAt
   items/{iid}                       name, category, qty, expiryDate, storage,
                                     zone, ownerId, status, memo, createdAt
   rescues/{rid}                     itemId, itemOwnerId, requesterId, status, createdAt
   shopping/{sid}, activity/{aid}
-posts/{pid}                         authorId, authorName, title, body, ingredients[]
+posts/{pid}                         authorId, authorName, title, body, ingredients[], likesCount
   comments/{cid}, likes/{uid}, reports/{uid}
 ```
 
@@ -170,12 +164,23 @@ posts/{pid}                         authorId, authorName, title, body, ingredien
 
 `firestore.rules`가 화면과 별개로 서버에서 요청을 거절합니다. 정의되지 않은 경로는 기본 거절입니다.
 
-- 냉장고 영역: 구성원만 읽기. 품목 등록은 `ownerId`가 본인일 때만. 공용칸 품목은 구성원이 기본 정보를 수정할 수 있고, 개인칸 품목은 소유자만 수정·소비·폐기·나눔할 수 있습니다. 공용↔개인 칸 변경은 식재료 등록자만 할 수 있습니다. 이름·수량·유통기한·메모는 수정할 수 있고, 종류·보관 방식·등록자는 등록 후 고정됩니다. 개인칸 비소유자의 소비 시도는 「개인칸 식재료는 개인칸 주인만 소비할 수 있어요」로 안내하고 Firestore Rules도 거절합니다. 다른 구성원이 보낸 개인칸 구조 요청은 품목 소유자가 처리하고, 소유자 본인의 개인칸 구조 요청은 다른 구성원도 처리할 수 있습니다. 공용칸은 구성원이 즉시 구조할 수 있습니다. 개인칸은 소유자가 직접 구조하거나, 다른 구성원의 요청을 승인·거절합니다. 개인칸 승인 요청과 품목 구조 완료는 같은 batch로 저장합니다. 점수는 구조 완료된 요청자에게만 반영됩니다. 가입 승인·구성원 추가는 냉장고 주인만 할 수 있습니다.
+**냉장고 영역**
 
-식재료 수정 폼은 Firestore가 허용하는 변경만 제공합니다. 칸 전환은 등록자만 가능하고, 저장 요청이 성공한 뒤 폼을 닫고 성공 알림을 보여 줍니다. `zone` 필드 부분 업데이트와 Rules 허용 조건을 일치시켰습니다.
-- 품목 삭제는 항상 거절하고, 종료 상태 품목의 일반 수정도 거절합니다(60초 Undo 예외).
+- 읽기는 구성원만 할 수 있습니다. 품목 등록은 `ownerId`가 본인일 때만 가능합니다.
+- 공용칸 품목은 구성원이 기본 정보를 수정할 수 있고, 개인칸 품목은 소유자만 수정·소비·폐기·나눔할 수 있습니다.
+- 이름·수량·유통기한·메모는 수정할 수 있고, 종류·보관 방식·등록자는 등록 후 고정됩니다. 공용↔개인 칸 변경은 등록자만 할 수 있습니다.
+- 개인칸 비소유자의 소비 시도는 「개인칸 식재료는 개인칸 주인만 소비할 수 있어요」로 안내하고 Rules도 거절합니다.
+- 구조는 앞의 [서비스 규칙](#서비스-규칙) 표를 따릅니다. 개인칸 승인과 품목 구조 완료는 같은 batch로 저장하고, 점수는 구조 완료된 요청자에게만 반영됩니다.
+- 가입 승인·구성원 추가·냉장고 삭제는 냉장고 주인만 할 수 있습니다.
 - 가입 신청은 본인 문서만 만들 수 있고 코드는 `inviteCodes`와 일치해야 합니다. 초대 코드를 알아도 주인이 승인해야 냉장고를 볼 수 있습니다.
-- 냉털 광장: 공개 읽기, 로그인 사용자 작성, 작성자만 글 수정·삭제. 좋아요 문서는 글의 `likesCount`가 같은 쓰기에서 ±1 될 때만 허용합니다.
+- 품목 단독 삭제는 항상 거절하고, 종료 상태 품목의 일반 수정도 거절합니다(60초 Undo 예외).
+
+**냉털 광장**
+
+- 공개 읽기, 로그인 사용자 작성, 작성자만 글 수정·삭제입니다.
+- 좋아요 문서는 글의 `likesCount`가 같은 쓰기에서 ±1 될 때만 허용합니다.
+
+**식재료 수정 폼**은 Rules가 허용하는 변경만 제공합니다. 칸 전환은 등록자만 가능하고, 저장 요청이 성공한 뒤에 폼을 닫고 성공 알림을 보여 줍니다.
 
 ## 적용한 디자인 패턴 (13종)
 
@@ -210,15 +215,7 @@ export JCLOUD_KNOWN_HOSTS=/path/to/known_hosts
 ./deploy/jcloud-deploy.sh
 ```
 
-Hash 라우팅이라 새로고침 fallback 설정은 필요 없습니다. 배포 주소는 `http://s.jedutools.io:21135/`입니다. `6756bb7`의 보관 위치 수정이 포함된 JCloud release `44fa3da-20261215132456`를 배포했습니다. 현재 링크가 해당 release를 가리키며 배포 페이지와 JS/CSS 자산이 HTTP 200으로 응답합니다. 실제 화면에서 공용↔개인 전환과 새로고침 뒤 유지되는지 확인하고 증거 화면을 갱신해야 합니다.
-
-Rules와 색인은 아래 명령으로 적용합니다(프로젝트 ID `refrigerator-helper-personal`).
-
-```bash
-npx firebase deploy --only firestore:rules,firestore:indexes --project refrigerator-helper-personal
-```
-
-Firestore Rules는 `6756bb7`에서 배포했습니다. 공용칸→개인칸 수정이 막히던 원인은 Rules에 기존 `zone`과 같아야 한다는 조건이 남아 있던 것이며, 이를 제거하고 등록자만 칸을 바꾸도록 유지했습니다. [코드 Actions 실행 #49461232593](https://github.com/skfls0721/refrigerator-helper/actions/runs/49461232593)에서 단위 82개, Rules 44개와 빌드가 통과했습니다. JCloud release `44fa3da-20261215132456` 배포 후 페이지와 JS/CSS HTTP 200을 확인했습니다. 실제 화면의 공용↔개인 전환 저장 및 새로고침 유지는 새 배포본에서 확인해야 합니다. 테스트 계정은 저장소와 README에 기록하지 않습니다.
+Hash 라우팅이라 새로고침 fallback 설정은 필요 없습니다. 배포 주소는 `http://s.jedutools.io:21135/`이고, 현재 링크는 release `44fa3da-20261215132456`을 가리킵니다. 이 release에는 공용↔개인 칸 변경 수정(`55b19ca`, `6756bb7`)이 포함되어 있습니다.
 
 ## 제한사항
 
@@ -226,9 +223,40 @@ Firestore Rules는 `6756bb7`에서 배포했습니다. 공용칸→개인칸 수
 - 초대 코드는 6자리라서 반복 추측을 서버에서 완전히 막지 못합니다. 주인의 승인 단계가 마지막 방어선입니다.
 - 상태 전이 순서는 Rules가 아니라 도메인 코드(State)가 막습니다. Rules는 허용 상태 값과 수정 가능 필드를 검사합니다.
 - Undo는 소비·폐기·나눔만 60초 안에 가능합니다. 구조 완료는 되돌릴 수 없습니다.
+- 냉장고 삭제는 하위 데이터까지 함께 지워지며 되돌릴 수 없습니다.
 - 오프라인 쓰기를 지원하지 않습니다. 저장 실패를 안내하며 연결 복구 후 자동 저장은 하지 않습니다.
+- 모바일 화면은 브라우저의 모바일 뷰포트로만 확인했고 휴대폰 실기기에서는 확인하지 않았습니다.
 - JCloud 주소는 HTTP입니다. Firebase와의 통신은 SDK가 HTTPS로 처리합니다.
+
+## 증거 화면
+
+2026-12-15에 확인한 테스트·배포·Rules 화면입니다. 이 시점의 최신 결과는 위 [테스트와 빌드](#테스트와-빌드) 표를 기준으로 합니다.
+
+| 증거 | 화면 |
+| --- | --- |
+| 단위·Rules 테스트 및 빌드 (이전 시점 캡처) | ![테스트와 빌드 결과](docs/evidence/tests-build.png) |
+| GitHub Actions 통과 | ![GitHub Actions](docs/evidence/github-actions.png) |
+| 병합된 Pull requests | ![Closed Pull requests](docs/evidence/closed-pull-requests.png) |
+| 종료된 Issues | ![Closed issues](docs/evidence/closed-issues.png) |
+| Firebase Authentication 승인 도메인 | ![Firebase 승인 도메인](docs/evidence/firebase-auth-domain.png) |
+| Firestore Rules 게시 화면 | ![Firestore Rules](docs/evidence/firestore-rules.png) |
+| 삭제 테스트 냉장고 생성 및 앱 ID | ![앱의 삭제 테스트 냉장고](docs/evidence/delete-test-fridge-app.png) |
+| 삭제 전 같은 ID의 Firestore 문서 | ![Firestore의 삭제 테스트 냉장고 문서](docs/evidence/delete-test-fridge-firestore.png) |
+| 삭제 후 같은 ID가 사라진 Firestore 목록 | ![삭제 후 Firestore 목록](docs/evidence/delete-test-fridge-firestore-after.png) |
+
+삭제 전 앱 주소와 Firestore 문서의 ID가 `5970376f-0bb9-4639-bd41-18f61d6483ab`로 일치하고, 삭제 후 캡처에서는 같은 `fridges` 컬렉션 목록에 해당 ID가 보이지 않습니다.
+
+앱 화면 21장은 2026-12-15 11:50~11:59에 촬영했으며 13:24의 최종 JCloud 배포보다 앞선 배포본입니다. 이후 수정(공용↔개인 칸 변경)은 위 GitHub Actions 결과와 보고서의 검증 항목에 정리했습니다.
+
+| 캡처 | 파일 |
+| --- | --- |
+| 11–15 | [11](docs/evidence/ui-capture-11.png) · [12](docs/evidence/ui-capture-12.png) · [13](docs/evidence/ui-capture-13.png) · [14](docs/evidence/ui-capture-14.png) · [15](docs/evidence/ui-capture-15.png) |
+| 16–20 | [16](docs/evidence/ui-capture-16.png) · [17](docs/evidence/ui-capture-17.png) · [18](docs/evidence/ui-capture-18.png) · [19](docs/evidence/ui-capture-19.png) · [20](docs/evidence/ui-capture-20.png) |
+| 21–25 | [21](docs/evidence/ui-capture-21.png) · [22](docs/evidence/ui-capture-22.png) · [23](docs/evidence/ui-capture-23.png) · [24](docs/evidence/ui-capture-24.png) · [25](docs/evidence/ui-capture-25.png) |
+| 26–31 | [26](docs/evidence/ui-capture-26.png) · [27](docs/evidence/ui-capture-27.png) · [28](docs/evidence/ui-capture-28.png) · [29](docs/evidence/ui-capture-29.png) · [30](docs/evidence/ui-capture-30.png) · [31](docs/evidence/ui-capture-31.png) |
 
 ## 개발 과정과 AI 활용
 
-기능 브랜치와 Pull Request로 개발했고(`feature/join-approval`, `fix/community-popular-feed`, `feat/multi-fridge-membership`, `fix/valid-rules-test-invite-code` 등), CI에서 단위 테스트·Rules 테스트·빌드를 실행합니다. 코드 작성과 리팩터링, 테스트 작성에는 OpenAI Codex를, 설계·검토·문서 정리에는 Anthropic Claude를 보조로 사용했습니다. 요구사항과 우선순위 결정, 화면 점검, Firebase 배포와 테스트 실행은 직접 수행했습니다. 가입 승인 흐름의 화면 구성은 이전 과제 저장소 `study-recruitment-management`를 참고했습니다.
+기능 브랜치와 Pull Request로 개발했습니다. 병합한 PR은 #2(`feature/join-approval`), #4(`fix/community-popular-feed`), #6(`feat/multi-fridge-membership`), #7(`fix/valid-rules-test-invite-code`)이고 Issue 3개는 모두 닫았습니다. CI에서 단위 테스트·Rules 테스트·빌드를 실행합니다.
+
+코드 작성과 리팩터링, 테스트 작성에는 OpenAI Codex를, 설계·검토·문서 정리에는 Anthropic Claude를 보조로 사용했습니다. 요구사항과 우선순위 결정, 화면 점검, Firebase 배포와 테스트 실행은 직접 수행했습니다. 가입 승인 흐름의 화면 구성은 이전 과제 저장소 [`study-recruitment-management`](https://github.com/skfls0721/study-recruitment-management)를 참고했습니다.
