@@ -89,10 +89,40 @@ npm run seed:emulator    # 다른 터미널에서 실행: 주인·구성원·대
 |---|---|---|
 | 단위 테스트 | 15개 파일, 82개 통과 (2026-12-15) | `tests/domain/` |
 | Rules 테스트 | 42개 통과 (2026-12-15) | `tests/rules/firestore.rules.test.js` |
-| 빌드·배포 | 프로덕션 빌드 성공, JCloud 배포 완료 (2026-12-15, release `9c520cc-20261215114654`); 배포 URL·최신 JS/CSS HTTP 200, 최신 JS에 구조 요청·개인칸 소비 안내 문구 포함 확인 | `npm run build`, `deploy/jcloud-deploy.sh` |
+| 빌드·배포 | 프로덕션 빌드 성공, JCloud 배포 완료 (2026-12-15, release `04f8ed0-20261215121026`); 배포 URL·최신 JS/CSS HTTP 200 확인 | `npm run build`, `deploy/jcloud-deploy.sh` |
 | 처리 지연 개선 | 재료 등록·수정, 소비·구조, 가입·요청 처리, 장보기, 광장 좋아요·댓글은 저장 대기 중 화면을 먼저 갱신하고 실패하면 되돌림. 완료 장보기 일괄 삭제는 Firestore batch로 처리. 전체 재조회로 인한 쓰기 뒤 지연 제거 | `src/stores/app.js`, `src/repositories/FridgeRepository.js`, `src/views/CommunityView.vue` |
 
-GitHub Actions(`.github/workflows/ci.yml`)는 `main` push, `feature/**`·`fix/**` push, `main` 대상 PR에서 `npm ci → npm test → npm run test:rules → npm run build`를 실행합니다.
+GitHub Actions(`.github/workflows/ci.yml`)는 `main` push, `feature/**`·`fix/**` push, `main` 대상 PR에서 `npm ci → npm test → npm run test:rules → npm run build`를 실행합니다. 최종 코드 커밋 `04f8ed0`의 `main` 실행은 통과했습니다: [Actions 실행 #49452627355](https://github.com/skfls0721/refrigerator-helper/actions/runs/49452627355).
+
+### 최종 증거 화면
+
+2026-12-15 최종 코드 배포와 검증을 기록한 화면입니다. 테스트 결과는 단위 테스트 82개, Firestore Rules 테스트 42개, 프로덕션 빌드 성공입니다.
+
+| 증거 | 화면 |
+| --- | --- |
+| 단위·Rules 테스트 및 빌드 | ![테스트와 빌드 결과](docs/evidence/tests-build.png) |
+| 최종 코드 커밋의 GitHub Actions 통과 | ![GitHub Actions](docs/evidence/github-actions.png) |
+| 병합된 Pull requests | ![Closed Pull requests](docs/evidence/closed-pull-requests.png) |
+| 종료된 Issues | ![Closed issues](docs/evidence/closed-issues.png) |
+| Firebase Authentication 승인 도메인 | ![Firebase 승인 도메인](docs/evidence/firebase-auth-domain.png) |
+| Firestore Rules 게시 화면 | ![Firestore Rules](docs/evidence/firestore-rules.png) |
+| 삭제 테스트 냉장고 생성 및 앱 ID | ![앱의 삭제 테스트 냉장고](docs/evidence/delete-test-fridge-app.png) |
+| 삭제 전 같은 ID의 Firestore 문서 | ![Firestore의 삭제 테스트 냉장고 문서](docs/evidence/delete-test-fridge-firestore.png) |
+| 삭제 후 같은 ID가 사라진 Firestore 목록 | ![삭제 후 Firestore 목록](docs/evidence/delete-test-fridge-firestore-after.png) |
+
+삭제 전 앱 주소와 Firestore 문서의 ID가 `5970376f-0bb9-4639-bd41-18f61d6483ab`로 일치하며, 삭제 후 캡처에서는 같은 `fridges` 컬렉션 목록에 해당 ID가 더 이상 보이지 않는 것을 확인했습니다.
+
+추가 UI 시나리오 캡처 21장도 원본 순서로 보관했습니다. 11:50–11:59 촬영분으로, 최종 배포·CI 화면 증거와 촬영 시점을 구분해 참고 자료로 사용합니다.
+
+| 캡처 | 파일 |
+| --- | --- |
+| 11 데스크톱 메인 | [ui-capture-11.png](docs/evidence/ui-capture-11.png) |
+| 12 모바일 메인 | [ui-capture-12.png](docs/evidence/ui-capture-12.png) |
+| 13–14 냉장고 목록·칸 표시 | [13](docs/evidence/ui-capture-13.png) · [14](docs/evidence/ui-capture-14.png) |
+| 15–17 식재료 등록·오프라인 오류 | [15](docs/evidence/ui-capture-15.png) · [16](docs/evidence/ui-capture-16.png) · [17](docs/evidence/ui-capture-17.png) |
+| 18–21 냉장고·가입 화면 | [18](docs/evidence/ui-capture-18.png) · [19](docs/evidence/ui-capture-19.png) · [20](docs/evidence/ui-capture-20.png) · [21](docs/evidence/ui-capture-21.png) |
+| 22–26 구성원·메인·구조 요청·설정 | [22](docs/evidence/ui-capture-22.png) · [23](docs/evidence/ui-capture-23.png) · [24](docs/evidence/ui-capture-24.png) · [25](docs/evidence/ui-capture-25.png) · [26](docs/evidence/ui-capture-26.png) |
+| 27–31 로그인·냉장고 선택·광장 | [27](docs/evidence/ui-capture-27.png) · [28](docs/evidence/ui-capture-28.png) · [29](docs/evidence/ui-capture-29.png) · [30](docs/evidence/ui-capture-30.png) · [31](docs/evidence/ui-capture-31.png) |
 
 ## 프로젝트 구조
 
@@ -174,7 +204,7 @@ export JCLOUD_KNOWN_HOSTS=/path/to/known_hosts
 ./deploy/jcloud-deploy.sh
 ```
 
-Hash 라우팅이라 새로고침 fallback 설정은 필요 없습니다. 배포 주소는 `http://s.jedutools.io:21135/`입니다. 2026-12-15 최신 release `9c520cc-20261215114654`에서 처리 지연 개선을 반영했고, 배포 페이지와 JS/CSS 자산이 HTTP 200으로 응답하는 것을 확인했습니다.
+Hash 라우팅이라 새로고침 fallback 설정은 필요 없습니다. 배포 주소는 `http://s.jedutools.io:21135/`입니다. 2026-12-15 최신 release `04f8ed0-20261215121026`에서 처리 지연 개선을 반영했고, 배포 페이지와 JS/CSS 자산이 HTTP 200으로 응답하는 것을 확인했습니다.
 
 Rules와 색인은 아래 명령으로 적용합니다(프로젝트 ID `refrigerator-helper-personal`).
 
