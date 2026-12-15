@@ -233,5 +233,10 @@ export class FridgeRepository {
     if(firebaseEnabled)await deleteDoc(doc(db,'fridges',fridgeId,'shopping',id))
     else localStorage.setItem(localKey('shopping',fridgeId),JSON.stringify(localRead(localKey('shopping',fridgeId),[]).filter(x=>x.id!==id)))
   }
-  async removeCompletedShopping(items,fridgeId) { for(const item of items) await this.removeShopping(item.id,fridgeId) }
+  async removeCompletedShopping(items,fridgeId) {
+    if(!items.length)return
+    if(firebaseEnabled){const batch=writeBatch(db);items.forEach(item=>batch.delete(doc(db,'fridges',fridgeId,'shopping',item.id)));await batch.commit();return}
+    const removed=new Set(items.map(item=>item.id)),key=localKey('shopping',fridgeId)
+    localStorage.setItem(key,JSON.stringify(localRead(key,[]).filter(item=>!removed.has(item.id))))
+  }
 }

@@ -4,11 +4,17 @@ import { fridgeEvents } from '../domain/events'
 export class FridgeService {
   constructor(repository=new ItemRepository()) { this.repository=repository }
   async list(fridgeId) { return this.repository.list(fridgeId) }
-  async add(input,user,fridgeId) {
-    const item=ItemFactory.create(input.category,{...input,ownerId:user.uid,ownerName:user.displayName||user.email?.split('@')[0]||'나'})
+  createItem(input,user) {
+    return ItemFactory.create(input.category,{...input,ownerId:user.uid,ownerName:user.displayName||user.email?.split('@')[0]||'나'})
+  }
+  async persistNewItem(item,fridgeId) {
     if(this.repository.create)await this.repository.create(item,fridgeId)
     else await this.repository.save(item,fridgeId)
-    fridgeEvents.publish({type:'item-added',item}); return item
+    fridgeEvents.publish({type:'item-added',item})
+    return item
+  }
+  async add(input,user,fridgeId) {
+    return this.persistNewItem(this.createItem(input,user),fridgeId)
   }
   async update(item,fridgeId,options) {
     if(!new ItemState(item.status).canEdit()) throw new Error('종료된 품목은 수정할 수 없어요.')

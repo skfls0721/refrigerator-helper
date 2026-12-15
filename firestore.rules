@@ -113,12 +113,35 @@ service cloud.firestore {
       }
       match /rescues/{rid} {
         allow read: if member(fid);
+        function validPendingRescue() {
+          let item = get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data;
+          return request.resource.data.keys().hasOnly(['id','itemId','itemOwnerId','itemName','requesterId','requester','status','createdAt']) &&
+            request.resource.data.id == rid && request.resource.data.itemId == rid &&
+            request.resource.data.status == 'pending' && request.resource.data.requesterId == request.auth.uid &&
+            request.resource.data.itemOwnerId == item.ownerId && request.resource.data.itemName == item.name &&
+            request.resource.data.itemName is string && request.resource.data.requester is string &&
+            request.resource.data.requester.size() <= 40 &&
+            (request.resource.data.createdAt is int || request.resource.data.createdAt is timestamp) &&
+            item.status in ['보관','임박','만료'] && item.zone == 'personal';
+        }
+        function validImmediateRescueUpdate() {
+          let item = get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data;
+          return request.resource.data.keys().hasOnly(['id','itemId','itemOwnerId','itemName','requesterId','requester','status','resolvedBy','createdAt']) &&
+            request.resource.data.id == rid && request.resource.data.itemId == rid &&
+            request.resource.data.status == 'approved' && request.resource.data.resolvedBy == request.auth.uid &&
+            request.resource.data.requesterId == request.auth.uid && request.resource.data.itemOwnerId == item.ownerId &&
+            request.resource.data.itemName == item.name && request.resource.data.itemName is string &&
+            request.resource.data.requester is string && request.resource.data.requester.size() <= 40 &&
+            (request.resource.data.createdAt is int || request.resource.data.createdAt is timestamp) &&
+            item.status in ['보관','임박','만료'] &&
+            (item.zone == 'shared' || (item.zone == 'personal' && item.ownerId == request.auth.uid));
+        }
         function approvedWithClosedItem() {
           let item = getAfter(/databases/$(database)/documents/fridges/$(fid)/items/$(resource.data.itemId)).data;
           return request.resource.data.status != 'approved' || (item.status == '구조' && item.closedAt is int);
         }
-        allow create: if member(fid) && request.resource.data.requesterId == request.auth.uid && request.resource.data.itemId == rid && request.resource.data.itemOwnerId == get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.ownerId && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.status in ['보관','임박','만료'] && (
-          (request.resource.data.status == 'pending' && get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'personal') ||
+        allow create: if member(fid) && (
+          validPendingRescue() ||
           (request.resource.data.status == 'approved' && request.resource.data.resolvedBy == request.auth.uid && (get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'shared' || (get(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.zone == 'personal' && request.resource.data.requesterId == request.auth.uid && request.resource.data.itemOwnerId == request.auth.uid)) && getAfter(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.status == '구조' && getAfter(/databases/$(database)/documents/fridges/$(fid)/items/$(rid)).data.closedAt is int)
         );
         allow update: if member(fid) && (
@@ -137,10 +160,9 @@ service cloud.firestore {
             request.resource.data.requesterId == resource.data.requesterId &&
             request.resource.data.itemId == resource.data.itemId &&
             request.resource.data.itemOwnerId == resource.data.itemOwnerId && approvedWithClosedItem()) ||
-          (request.auth.uid == resource.data.requesterId && resource.data.status == 'rejected' && request.resource.data.status == 'pending' &&
-            request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','createdAt']) &&
-            request.resource.data.itemId == resource.data.itemId && request.resource.data.itemOwnerId == resource.data.itemOwnerId &&
-            request.resource.data.requesterId == resource.data.requesterId));
+          (resource.data.status == 'pending' && resource.data.requesterId == request.auth.uid && validImmediateRescueUpdate() && approvedWithClosedItem()) ||
+          (resource.data.status in ['rejected','approved'] && validImmediateRescueUpdate() && approvedWithClosedItem()) ||
+          (resource.data.status == 'rejected' && validPendingRescue()));
         allow delete: if owner(fid) && !existsAfter(/databases/$(database)/documents/fridges/$(fid));
       }
       match /shopping/{sid} {
