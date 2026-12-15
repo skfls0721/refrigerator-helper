@@ -105,7 +105,7 @@ service cloud.firestore {
         allow update: if member(fid) && (undoWindow() || ownerHelpRequestResolved() || (resource.data.status in ['보관','임박','만료'] &&
           (resource.data.zone == 'shared' || resource.data.ownerId == request.auth.uid) &&
           request.resource.data.status != '구조' &&
-          request.resource.data.ownerId == resource.data.ownerId && request.resource.data.zone == resource.data.zone &&
+          request.resource.data.ownerId == resource.data.ownerId &&
           request.resource.data.category == resource.data.category && request.resource.data.createdAt == resource.data.createdAt &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name','qty','expiryDate','memo','status','closedAt','zone']) &&
           (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['zone']) || resource.data.ownerId == request.auth.uid) &&
