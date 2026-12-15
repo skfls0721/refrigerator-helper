@@ -17,9 +17,9 @@
 
 ## 화면
 
-| 데스크톱 (냉장고 메인) | 모바일 |
-|---|---|
-| ![데스크톱 냉장고 메인 화면](docs/screenshots/desktop-main.jpg) | ![모바일 에뮬레이션 냉장고 메인 화면](docs/screenshots/mobile-main.jpg) |
+2026-12-15에 제공된 증거화면 ZIP의 냉장고 대시보드 캡처입니다.
+
+![2026-12-15 냉장고 대시보드](docs/evidence/ui-capture-23.png)
 
 ## 주요 기능
 
@@ -119,17 +119,14 @@ GitHub Actions(`.github/workflows/ci.yml`)는 `main` push, `feature/**`·`fix/**
 
 삭제 전 앱 주소와 Firestore 문서의 ID가 `5970376f-0bb9-4639-bd41-18f61d6483ab`로 일치하며, 삭제 후 캡처에서는 같은 `fridges` 컬렉션 목록에 해당 ID가 더 이상 보이지 않는 것을 확인했습니다.
 
-추가 UI 시나리오 캡처 21장도 원본 순서로 보관했습니다. 11:50–11:59 촬영분으로, 최종 배포·CI 화면 증거와 촬영 시점을 구분해 참고 자료로 사용합니다.
+제공받은 증거화면 ZIP에서 앱 화면 21장과 배포·검증 화면을 저장소에 반영했습니다. 아래 앱 화면은 2026-12-15 11:50–11:59 촬영분이며, 13:24의 최종 JCloud 배포보다 앞서 찍혔습니다. 따라서 보관 위치 수정이 실제 저장되는 장면은 최종 배포 후 별도 증거로 추가해야 합니다. 번호 파일은 원본 이미지를 그대로 보존합니다.
 
 | 캡처 | 파일 |
 | --- | --- |
-| 11 데스크톱 메인 | [ui-capture-11.png](docs/evidence/ui-capture-11.png) |
-| 12 모바일 메인 | [ui-capture-12.png](docs/evidence/ui-capture-12.png) |
-| 13–14 냉장고 목록·칸 표시 | [13](docs/evidence/ui-capture-13.png) · [14](docs/evidence/ui-capture-14.png) |
-| 15–17 식재료 등록·오프라인 오류 | [15](docs/evidence/ui-capture-15.png) · [16](docs/evidence/ui-capture-16.png) · [17](docs/evidence/ui-capture-17.png) |
-| 18–21 냉장고·가입 화면 | [18](docs/evidence/ui-capture-18.png) · [19](docs/evidence/ui-capture-19.png) · [20](docs/evidence/ui-capture-20.png) · [21](docs/evidence/ui-capture-21.png) |
-| 22–26 구성원·메인·구조 요청·설정 | [22](docs/evidence/ui-capture-22.png) · [23](docs/evidence/ui-capture-23.png) · [24](docs/evidence/ui-capture-24.png) · [25](docs/evidence/ui-capture-25.png) · [26](docs/evidence/ui-capture-26.png) |
-| 27–31 로그인·냉장고 선택·광장 | [27](docs/evidence/ui-capture-27.png) · [28](docs/evidence/ui-capture-28.png) · [29](docs/evidence/ui-capture-29.png) · [30](docs/evidence/ui-capture-30.png) · [31](docs/evidence/ui-capture-31.png) |
+| 11–15 | [11](docs/evidence/ui-capture-11.png) · [12](docs/evidence/ui-capture-12.png) · [13](docs/evidence/ui-capture-13.png) · [14](docs/evidence/ui-capture-14.png) · [15](docs/evidence/ui-capture-15.png) |
+| 16–20 | [16](docs/evidence/ui-capture-16.png) · [17](docs/evidence/ui-capture-17.png) · [18](docs/evidence/ui-capture-18.png) · [19](docs/evidence/ui-capture-19.png) · [20](docs/evidence/ui-capture-20.png) |
+| 21–25 | [21](docs/evidence/ui-capture-21.png) · [22](docs/evidence/ui-capture-22.png) · [23](docs/evidence/ui-capture-23.png) · [24](docs/evidence/ui-capture-24.png) · [25](docs/evidence/ui-capture-25.png) |
+| 26–31 | [26](docs/evidence/ui-capture-26.png) · [27](docs/evidence/ui-capture-27.png) · [28](docs/evidence/ui-capture-28.png) · [29](docs/evidence/ui-capture-29.png) · [30](docs/evidence/ui-capture-30.png) · [31](docs/evidence/ui-capture-31.png) |
 
 ## 프로젝트 구조
 
