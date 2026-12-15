@@ -25,7 +25,7 @@ describe('Firebase 품목 저장',()=>{
   const item={id:'item-1',name:'당근',qty:1,expiryDate:'2026-12-10',memo:'',status:'보관',createdAt:1000,category:'채소',zone:'personal',ownerId:'owner',ownerName:'주인'}
   await new ItemRepository().save(item,'fridge-1')
 
-  expect(firestore.updateDoc).toHaveBeenCalledWith({path:'fridges/fridge-1/items/item-1'},{name:'당근',qty:1,expiryDate:'2026-12-10',memo:'',status:'보관'})
+  expect(firestore.updateDoc).toHaveBeenCalledWith({path:'fridges/fridge-1/items/item-1'},{name:'당근',qty:1,expiryDate:'2026-12-10',memo:'',status:'보관',zone:'personal'})
   expect(firestore.setDoc).not.toHaveBeenCalled()
  })
 

@@ -12,7 +12,7 @@ export class ItemRepository {
     if (firebaseEnabled) {
       const ref=doc(db,'fridges',fridgeId,'items',item.id),data=ItemAdapter.toDocument(item),existing=await getDoc(ref)
       if(!existing.exists()){await setDoc(ref,data);return item}
-      const patch=Object.fromEntries(['name','qty','expiryDate','memo','status'].filter(key=>Object.hasOwn(data,key)).map(key=>[key,data[key]]))
+      const patch=Object.fromEntries(['name','qty','expiryDate','memo','status','zone'].filter(key=>Object.hasOwn(data,key)).map(key=>[key,data[key]]))
       if(Object.hasOwn(data,'closedAt'))patch.closedAt=data.closedAt
       else if(existing.data().closedAt!==undefined)patch.closedAt=deleteField()
       await updateDoc(ref,patch)
@@ -27,7 +27,7 @@ export class ItemRepository {
   async update(item,fridgeId='demo',{clearClosedAt=false}={}) {
     if(firebaseEnabled){
       const data=ItemAdapter.toDocument(item)
-      const patch=Object.fromEntries(['name','qty','expiryDate','memo','status'].filter(key=>Object.hasOwn(data,key)).map(key=>[key,data[key]]))
+      const patch=Object.fromEntries(['name','qty','expiryDate','memo','status','zone'].filter(key=>Object.hasOwn(data,key)).map(key=>[key,data[key]]))
       if(data.closedAt!==undefined)patch.closedAt=data.closedAt
       else if(clearClosedAt)patch.closedAt=deleteField()
       await updateDoc(doc(db,'fridges',fridgeId,'items',item.id),patch)
