@@ -88,15 +88,15 @@ npm run seed:emulator    # 다른 터미널에서 실행: 주인·구성원·대
 | 검증 | 최신 확인 결과 | 위치 |
 |---|---|---|
 | 단위 테스트 | 15개 파일, 82개 통과 (2026-12-15) | `tests/domain/` |
-| Rules 테스트 | 42개 통과 (2026-12-15) | `tests/rules/firestore.rules.test.js` |
-| 빌드·배포 | 프로덕션 빌드 성공, JCloud 배포 완료 (2026-12-15, release `04f8ed0-20261215121026`); 배포 URL·최신 JS/CSS HTTP 200 확인 | `npm run build`, `deploy/jcloud-deploy.sh` |
+| Rules 테스트 | 44개 통과 (2026-12-15, GitHub Actions) | `tests/rules/firestore.rules.test.js` |
+| 빌드·배포 | 프로덕션 빌드 성공. Firebase Rules `6756bb7` 배포 완료. JCloud 프런트엔드는 release `04f8ed0-20261215121026` 상태이며 최신 수정 배포 대기 | `npm run build`, `deploy/jcloud-deploy.sh` |
 | 처리 지연 개선 | 재료 등록·수정, 소비·구조, 가입·요청 처리, 장보기, 광장 좋아요·댓글은 저장 대기 중 화면을 먼저 갱신하고 실패하면 되돌림. 완료 장보기 일괄 삭제는 Firestore batch로 처리. 전체 재조회로 인한 쓰기 뒤 지연 제거 | `src/stores/app.js`, `src/repositories/FridgeRepository.js`, `src/views/CommunityView.vue` |
 
-GitHub Actions(`.github/workflows/ci.yml`)는 `main` push, `feature/**`·`fix/**` push, `main` 대상 PR에서 `npm ci → npm test → npm run test:rules → npm run build`를 실행합니다. 최종 코드 커밋 `04f8ed0`의 `main` 실행은 통과했습니다: [Actions 실행 #49452627355](https://github.com/skfls0721/refrigerator-helper/actions/runs/49452627355).
+GitHub Actions(`.github/workflows/ci.yml`)는 `main` push, `feature/**`·`fix/**` push, `main` 대상 PR에서 `npm ci → npm test → npm run test:rules → npm run build`를 실행합니다. 현재 코드 커밋 `6756bb7`의 `main` 실행에서 네 단계가 모두 통과했습니다: [Actions 실행 #49461232593](https://github.com/skfls0721/refrigerator-helper/actions/runs/49461232593).
 
 ### 최종 증거 화면
 
-2026-12-15 최종 코드 배포와 검증을 기록한 화면입니다. 테스트 결과는 단위 테스트 82개, Firestore Rules 테스트 42개, 프로덕션 빌드 성공입니다.
+2026-12-15 검증 화면입니다. 단위 테스트 82개, Firestore Rules 테스트 44개, 프로덕션 빌드가 통과했습니다. 이 화면은 현재 수정 커밋의 CI 통과를 기록하지만, JCloud 프런트엔드의 최신 배포 증거는 아닙니다.
 
 | 증거 | 화면 |
 | --- | --- |
@@ -206,7 +206,7 @@ export JCLOUD_KNOWN_HOSTS=/path/to/known_hosts
 ./deploy/jcloud-deploy.sh
 ```
 
-Hash 라우팅이라 새로고침 fallback 설정은 필요 없습니다. 배포 주소는 `http://s.jedutools.io:21135/`입니다. 2026-12-15 최신 release `04f8ed0-20261215121026`에서 처리 지연 개선을 반영했고, 배포 페이지와 JS/CSS 자산이 HTTP 200으로 응답하는 것을 확인했습니다.
+Hash 라우팅이라 새로고침 fallback 설정은 필요 없습니다. 배포 주소는 `http://s.jedutools.io:21135/`입니다. 마지막으로 확인된 JCloud release는 `04f8ed0-20261215121026`입니다. `6756bb7`의 보관 위치 수정 프런트엔드는 아직 배포 전이므로, 배포 뒤 페이지·JS/CSS 응답과 실제 공용↔개인 전환을 다시 확인해야 합니다. 새 배포는 SSH host key를 신뢰 목록에서 검증할 수 있을 때 진행합니다.
 
 Rules와 색인은 아래 명령으로 적용합니다(프로젝트 ID `refrigerator-helper-personal`).
 
@@ -214,7 +214,7 @@ Rules와 색인은 아래 명령으로 적용합니다(프로젝트 ID `refriger
 npx firebase deploy --only firestore:rules,firestore:indexes --project refrigerator-helper-personal
 ```
 
-배포 후 Firebase Authentication의 승인된 도메인에 `s.jedutools.io`가 있는지 확인하고, 외부 브라우저에서 가입·로그인·가입 승인·개인칸 권한 거절·새로고침 후 데이터 유지를 점검합니다. 테스트 계정은 저장소와 README에 기록하지 않습니다.
+Firestore Rules는 `6756bb7`에서 배포했습니다. 공용칸→개인칸 수정이 막히던 원인은 Rules에 기존 `zone`과 같아야 한다는 조건이 남아 있던 것이며, 이를 제거하고 등록자만 칸을 바꾸도록 유지했습니다. [Actions 실행 #49461232593](https://github.com/skfls0721/refrigerator-helper/actions/runs/49461232593)은 단위 82개, Rules 44개와 빌드가 모두 통과했습니다. JCloud 프런트엔드는 별도 배포 후 실제 화면에서 공용↔개인 전환 저장과 새로고침 유지를 확인해야 합니다. 테스트 계정은 저장소와 README에 기록하지 않습니다.
 
 ## 제한사항
 
